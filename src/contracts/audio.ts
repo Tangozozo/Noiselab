@@ -5,6 +5,12 @@
 
 export const ENGINE_VERSION = 1;
 
+export interface StereoBuffer {
+  left: Float32Array;
+  right: Float32Array;
+  sampleRate: number;
+}
+
 export type SoundFamilyId =
   | 'industrial-machinery'
   | 'electrical-interference'
@@ -89,6 +95,10 @@ export interface SynthPatch {
   delayTimeMs: number;  // [20..900]
   delayFeedback: number;// [0..0.88]
   delayMix: number;     // [0..1]
+  reverbMix?: number;   // [0..1]
+  reverbDecay?: number; // [0.2..0.98]
+  reverbDamp?: number;  // [0.05..0.95]
+  reverbFreeze?: boolean;
   masterGain: number;   // [0..1]
 }
 

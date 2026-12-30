@@ -1,4 +1,5 @@
 node_modules/
 dist/
 prototypes-output/
+noiselab_dump.txt
 .DS_Store

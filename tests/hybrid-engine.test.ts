@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ProceduralEngine } from '../src/procedural/procedural-engine.ts';
 import { HybridDspEngine, renderPatchOffline } from '../src/synthesis/hybrid-dsp.ts';
-import { analyzeStereoBuffer } from '../src/prototypes/dsp-metrics.ts';
+import { analyzeStereoBuffer } from '../src/core/dsp-metrics.ts';
 
 describe('HybridDspEngine & 8 familles procédurales (VS1)', () => {
   const procedural = new ProceduralEngine();

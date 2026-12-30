@@ -6,11 +6,15 @@ import type {
   VisualizationEnginePort,
   VisualizationStats,
 } from '../contracts/index.ts';
-import type { VisualPrototype, VisualPrototypeId } from './prototypes/visual-prototype.ts';
+import type {
+  VisualPrototype,
+  VisualPrototypeId,
+  VisualRenderParams,
+} from './prototypes/visual-prototype.ts';
 import { IndustrialResonancePrototype } from './prototypes/proto-a-industrial-resonance.ts';
 import { DigitalCorruptionPrototype } from './prototypes/proto-b-digital-corruption.ts';
 import { SonicMatterPrototype } from './prototypes/proto-c-sonic-matter.ts';
-import { clamp } from '../prototypes/dsp-utils.ts';
+import { clamp } from '../core/dsp-utils.ts';
 
 export type VisualBehaviorMode = 'auto' | VisualPrototypeId;
 export type AudioSourceBand = 'subBass' | 'lowMid' | 'highMid' | 'air' | 'transient' | 'rms' | 'off';
@@ -30,8 +34,11 @@ export interface CameraFraming {
 
 export interface VisualEngineConfig {
   mode: VisualBehaviorMode;
-  sensitivity: number;   // [0.2..2.5]
-  displacement: number;  // [0.2..2.0]
+  sensitivity: number;       // [0.2..2.5]
+  displacement: number;      // [0.2..2.0]
+  materialIntensity: number; // [0.2..2.0]
+  glitchIntensity: number;   // [0.0..2.0]
+  autoOrbit: boolean;
 }
 
 export const DEFAULT_VISUAL_ROUTING: VisualRouting = {
@@ -144,6 +151,13 @@ export class ThreeVisualizer implements VisualizationEnginePort {
     mode: 'auto',
     sensitivity: 1.0,
     displacement: 1.0,
+    materialIntensity: 1.0,
+    glitchIntensity: 0.5,
+    autoOrbit: true,
+  };
+  private readonly renderParams: VisualRenderParams = {
+    materialIntensity: 1.0,
+    glitchIntensity: 0.5,
   };
   private routing: VisualRouting = { ...DEFAULT_VISUAL_ROUTING };
 
@@ -153,6 +167,8 @@ export class ThreeVisualizer implements VisualizationEnginePort {
   private camDistance = 3.6;
   private camTargetX = 0;
   private camTargetY = 0;
+  private camTargetZ = 0;
+  private primaryDragMode: 'orbit' | 'pan' = 'orbit';
   private dragMode: 'none' | 'orbit' | 'pan' = 'none';
   private lastPointerX = 0;
   private lastPointerY = 0;
@@ -248,7 +264,8 @@ export class ThreeVisualizer implements VisualizationEnginePort {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
 
     el.addEventListener('pointerdown', (e) => {
-      this.dragMode = e.button === 2 || e.shiftKey ? 'pan' : 'orbit';
+      this.dragMode =
+        e.button === 2 || e.shiftKey || this.primaryDragMode === 'pan' ? 'pan' : 'orbit';
       this.lastPointerX = e.clientX;
       this.lastPointerY = e.clientY;
       el.setPointerCapture(e.pointerId);
@@ -263,7 +280,10 @@ export class ThreeVisualizer implements VisualizationEnginePort {
 
       if (this.dragMode === 'pan') {
         const panScale = 0.0022 * this.camDistance;
-        this.camTargetX = clamp(this.camTargetX - dx * panScale, -2.0, 2.0);
+        const rightX = Math.cos(this.camAzimuth);
+        const rightZ = -Math.sin(this.camAzimuth);
+        this.camTargetX = clamp(this.camTargetX - dx * panScale * rightX, -2.0, 2.0);
+        this.camTargetZ = clamp(this.camTargetZ - dx * panScale * rightZ, -2.0, 2.0);
         this.camTargetY = clamp(this.camTargetY + dy * panScale, -2.0, 2.0);
         this.onFramingChange?.(this.getCameraFraming());
       } else {
@@ -301,9 +321,13 @@ export class ThreeVisualizer implements VisualizationEnginePort {
     this.camera.position.set(
       this.camTargetX + Math.sin(this.camAzimuth) * cosEl * this.camDistance,
       this.camTargetY + Math.sin(this.camElevation) * this.camDistance,
-      Math.cos(this.camAzimuth) * cosEl * this.camDistance,
+      this.camTargetZ + Math.cos(this.camAzimuth) * cosEl * this.camDistance,
     );
-    this.camera.lookAt(this.camTargetX, this.camTargetY, 0);
+    this.camera.lookAt(this.camTargetX, this.camTargetY, this.camTargetZ);
+  }
+
+  setPrimaryDragMode(mode: 'orbit' | 'pan'): void {
+    this.primaryDragMode = mode;
   }
 
   setCameraFraming(partial: Partial<CameraFraming>): void {
@@ -327,6 +351,7 @@ export class ThreeVisualizer implements VisualizationEnginePort {
     this.camDistance = 3.6;
     this.camTargetX = 0;
     this.camTargetY = 0;
+    this.camTargetZ = 0;
     this.applyCameraTransform();
     this.onFramingChange?.(this.getCameraFraming());
   }
@@ -344,9 +369,8 @@ export class ThreeVisualizer implements VisualizationEnginePort {
     if (this.activeProto) {
       this.activeProto.dispose(this.scene);
     }
-    const protoTier = this.quality === 'ultra' ? 'high' : this.quality;
     this.activeProto = createPrototype(this.activeProtoId);
-    this.activeProto.mount(this.scene, protoTier);
+    this.activeProto.mount(this.scene, this.quality);
     this.warmupFrames = 30;
     this.slowFrameAcc = 0;
     this.slowFrameCount = 0;
@@ -357,7 +381,12 @@ export class ThreeVisualizer implements VisualizationEnginePort {
       mode: partial.mode ?? this.config.mode,
       sensitivity: clamp(partial.sensitivity ?? this.config.sensitivity, 0.2, 2.5),
       displacement: clamp(partial.displacement ?? this.config.displacement, 0.2, 2.0),
+      materialIntensity: clamp(partial.materialIntensity ?? this.config.materialIntensity, 0.2, 2.0),
+      glitchIntensity: clamp(partial.glitchIntensity ?? this.config.glitchIntensity, 0.0, 2.0),
+      autoOrbit: partial.autoOrbit ?? this.config.autoOrbit,
     };
+    this.renderParams.materialIntensity = this.config.materialIntensity;
+    this.renderParams.glitchIntensity = this.config.glitchIntensity;
     const desiredProto =
       this.config.mode === 'auto' ? FAMILY_TO_PROTO[this.currentFamily] : this.config.mode;
     if (desiredProto !== this.activeProtoId) {
@@ -413,7 +442,18 @@ export class ThreeVisualizer implements VisualizationEnginePort {
       this.scaledFrame,
     );
 
-    this.activeProto?.update(this.scaledFrame, dtSec, this.elapsedSec, this.familyTint);
+    if (this.config.autoOrbit && this.dragMode === 'none') {
+      this.camAzimuth += 0.14 * dtSec;
+      this.applyCameraTransform();
+    }
+
+    this.activeProto?.update(
+      this.scaledFrame,
+      dtSec,
+      this.elapsedSec,
+      this.familyTint,
+      this.renderParams,
+    );
     this.renderer.render(this.scene, this.camera);
 
     this.frameTimeMs = performance.now() - tStart;
@@ -485,6 +525,10 @@ export class ThreeVisualizer implements VisualizationEnginePort {
       drawCalls: this.drawCalls,
       triangles: this.triangles,
     };
+  }
+
+  getCanvas(): HTMLCanvasElement | null {
+    return this.renderer?.domElement ?? null;
   }
 
   dispose(): void {

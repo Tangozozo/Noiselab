@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="NoiseLab — Instrument numérique expérimental de synthèse sonore procédurale dark ambient/industrial, reverb FDN Freeze, morphing A↔B et visualisation 3D WebGL/GLSL temps réel." />
+    <meta property="og:title" content="NoiseLab — Instrument de Synthèse Procédurale & Audiovisuel" />
+    <meta property="og:description" content="Synthétiseur procédural temps réel (AudioWorklet), 8 familles sonores, 3 moteurs 3D GLSL, export WAV 16/32-bit, capture WebM et partage par URL." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23050608' stroke='%23f97316' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='13' fill='%23f97316'%3ENL%3C/text%3E%3C/svg%3E" />
     <title>NoiseLab — Instrument de Synthèse Procédurale &amp; Audiovisuel</title>
   </head>
   <body class="mode-direct">
@@ -20,7 +25,14 @@
           <span id="status-pill" class="status-pill">IDLE</span>
           <button id="btn-start" class="btn primary" type="button">Start Audio</button>
           <button id="btn-stop" class="btn" type="button" disabled>Stop</button>
+          <button id="btn-freeze" class="btn" type="button" aria-pressed="false" title="Geler la queue de réverbération sombre">FREEZE</button>
+          <button id="btn-kbd-play" class="btn" type="button" aria-pressed="false" title="Jouer la hauteur au clavier PC (Z-M / Q-I, [ ] octave)">KB</button>
+          <button id="btn-midi-connect" class="btn" type="button" title="Connecter un contrôleur Web MIDI">MIDI</button>
           <button id="btn-export" class="btn" type="button">Export WAV</button>
+          <button id="btn-rec-wav" class="btn" type="button" title="Enregistrer la performance audio en direct (.wav)">● REC WAV</button>
+          <button id="btn-rec-webm" class="btn" type="button" title="Enregistrer la scène 3D + le son (.webm)">● REC WEBM</button>
+          <button id="btn-share-url" class="btn" type="button" title="Copier un lien vers ce son">Partager</button>
+          <button id="btn-reset-layout" class="btn" type="button" title="Réinitialiser la taille et position des panneaux">Reset Layout</button>
         </div>
 
         <div class="mode-switch" role="group" aria-label="Mode d'interface">
@@ -29,15 +41,23 @@
         </div>
       </header>
 
-      <div class="cockpit">
+      <div id="cockpit" class="cockpit">
         <!-- RACK GAUCHE : GÉNÉRATION, PRESETS, EXPORT AVANCÉ & TÉLÉMÉTRIE -->
-        <aside class="rack rack-left" aria-label="Génération et gestion de patchs">
-          <section class="module">
+        <aside id="rack-left" class="rack rack-left" aria-label="Génération et gestion de patchs">
+          <section class="module" data-module-id="proc">
             <div class="module-head">
               <span class="module-tag">01 // PROCEDURAL ENGINE</span>
+              <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
             </div>
 
             <div class="stack">
+              <div class="field">
+                <label for="factory-quick-select">Presets d'usine (12)</label>
+                <select id="factory-quick-select">
+                  <option value="">— Charger un preset d'usine —</option>
+                </select>
+              </div>
+
               <div class="field">
                 <label for="family-select">Famille sonore</label>
                 <select id="family-select"></select>
@@ -69,12 +89,27 @@
                   <button id="btn-redo" class="btn" type="button" disabled>Redo</button>
                 </div>
               </div>
+
+              <div class="field">
+                <div class="label-row">
+                  <label for="morph-slider">Morph A ↔ B</label>
+                  <span id="morph-val" class="val-readout">A 100%</span>
+                </div>
+                <div class="row-2">
+                  <button id="btn-morph-a" class="btn" type="button" title="Capturer le patch actuel dans le slot A">Set A</button>
+                  <button id="btn-morph-b" class="btn" type="button" title="Capturer le patch actuel dans le slot B">Set B</button>
+                </div>
+                <input id="morph-slider" type="range" min="0" max="100" step="1" value="0" />
+              </div>
+
+              <button id="btn-random-preset" class="btn accent full-btn" type="button">Random Preset</button>
             </div>
           </section>
 
-          <section class="module lab-only">
+          <section class="module lab-only" data-module-id="presets">
             <div class="module-head">
               <span class="module-tag">02 // PRESETS (.NOISELAB.JSON)</span>
+              <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
             </div>
             <div class="stack">
               <div class="row-inline">
@@ -97,9 +132,10 @@
             </div>
           </section>
 
-          <section class="module lab-only">
+          <section class="module lab-only" data-module-id="export">
             <div class="module-head">
               <span class="module-tag">03 // EXPORT WAV AVANCÉ</span>
+              <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
             </div>
             <div class="export-opts">
               <label>Durée
@@ -122,6 +158,12 @@
                   <option value="1">Mono</option>
                 </select>
               </label>
+              <label>Format
+                <select id="export-format">
+                  <option value="pcm16" selected>16-bit PCM</option>
+                  <option value="float32">32-bit Float</option>
+                </select>
+              </label>
               <label class="check-label">
                 <input id="export-loop" type="checkbox" checked />
                 Boucle sans clic (crossfade)
@@ -129,18 +171,21 @@
             </div>
           </section>
 
-          <section class="module lab-only">
+          <section class="module lab-only" data-module-id="telemetry">
             <div class="module-head">
               <span class="module-tag">04 // TELEMETRY (ESPACE = PLAY)</span>
+              <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
             </div>
             <pre id="metrics-out">Cliquez sur "Start Audio" puis sculptez le son en direct.</pre>
           </section>
         </aside>
 
+        <div id="splitter-left" class="splitter" role="separator" aria-orientation="vertical" aria-label="Redimensionner panneau gauche"></div>
+
         <!-- STAGE CENTRAL : 3D PLEIN CADRE + OVERLAYS HUD -->
         <section class="stage-center" aria-label="Visualisation 3D centrale">
           <div class="stage-top-hud">
-            <span id="vis-telemetry" class="vis-telemetry">3D: 0 FPS | SUB 0.00 · MID 0.00 · AIR 0.00</span>
+            <span id="vis-telemetry" class="vis-telemetry">Espace: Play/Stop · Glisser: Orbite · Molette: Zoom</span>
             <canvas id="scope-canvas" class="scope-canvas" width="210" height="32" aria-label="Oscilloscope temps réel"></canvas>
           </div>
 
@@ -171,6 +216,18 @@
                 <label class="vis-ctrl">
                   Zoom <span id="cam-zoom-val">3.60</span>
                   <input id="cam-zoom" type="range" min="1.8" max="8" step="0.1" value="3.6" />
+                </label>
+                <label class="vis-ctrl lab-only">
+                  Material <span id="vis-mat-val">1.0</span>
+                  <input id="vis-mat" type="range" min="0.2" max="2.0" step="0.1" value="1.0" />
+                </label>
+                <label class="vis-ctrl lab-only">
+                  Glitch <span id="vis-glitch-val">0.5</span>
+                  <input id="vis-glitch" type="range" min="0.0" max="2.0" step="0.1" value="0.5" />
+                </label>
+                <label class="check-label">
+                  <input id="vis-auto-orbit" type="checkbox" checked />
+                  Auto-Orbit
                 </label>
               </div>
             </div>
@@ -262,72 +319,28 @@
                 Displacement <span id="vis-disp-val">1.0</span>
                 <input id="vis-disp" type="range" min="0.2" max="2.0" step="0.1" value="1.0" />
               </label>
+              <button id="btn-cam-mode" class="btn" type="button" aria-pressed="false">Souris : Orbite</button>
               <button id="btn-vis-drawer" class="btn" type="button" aria-expanded="false">Cadrage &amp; Routage</button>
+              <button id="btn-focus-3d" class="btn" type="button" aria-pressed="false">Focus 3D</button>
               <button id="btn-reset-cam" class="btn" type="button">Reset Cam</button>
             </div>
           </div>
         </section>
 
         <!-- RACK DROIT : SOUND DESIGN MACROS & ADVANCED DSP -->
-        <aside class="rack rack-right" aria-label="Paramètres sonores et DSP">
-          <section class="module">
+        <div id="splitter-right" class="splitter" role="separator" aria-orientation="vertical" aria-label="Redimensionner panneau droit"></div>
+
+        <aside id="rack-right" class="rack rack-right" aria-label="Paramètres sonores et DSP">
+          <section class="module" data-module-id="sound">
             <div class="module-head">
-              <span class="module-tag">05 // SOUND DESIGN</span>
+              <span class="module-tag">05 // SOUND DESIGN (ROTARY)</span>
+              <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
             </div>
-
-            <div class="stack">
-              <div class="field">
-                <div class="label-row">
-                  <label for="freq-input"><span id="lbl-freq">Hauteur</span></label>
-                  <span class="val-readout"><span id="freq-val">48</span> Hz</span>
-                </div>
-                <input id="freq-input" type="range" min="24" max="440" step="1" value="48" />
-              </div>
-
-              <div class="field">
-                <div class="label-row">
-                  <label for="tone-input"><span id="lbl-tone">Couleur</span></label>
-                  <span id="tone-val" class="val-readout">0.45</span>
-                </div>
-                <input id="tone-input" type="range" min="0" max="1" step="0.01" value="0.45" />
-              </div>
-
-              <div class="field">
-                <div class="label-row">
-                  <label for="grit-input"><span id="lbl-grit">Grain / Sale</span></label>
-                  <span id="grit-val" class="val-readout">0.55</span>
-                </div>
-                <input id="grit-input" type="range" min="0" max="1" step="0.01" value="0.55" />
-              </div>
-
-              <div class="field">
-                <div class="label-row">
-                  <label for="chaos-input"><span id="lbl-chaos">Chaos</span></label>
-                  <span id="chaos-val" class="val-readout">0.45</span>
-                </div>
-                <input id="chaos-input" type="range" min="0" max="1" step="0.01" value="0.45" />
-              </div>
-
-              <div class="field">
-                <div class="label-row">
-                  <label for="space-input"><span id="lbl-space">Espace</span></label>
-                  <span id="space-val" class="val-readout">0.45</span>
-                </div>
-                <input id="space-input" type="range" min="0" max="1" step="0.01" value="0.45" />
-              </div>
-
-              <div class="field">
-                <div class="label-row">
-                  <label for="master-input"><span id="lbl-master">Volume</span></label>
-                  <span id="master-val" class="val-readout">0.82</span>
-                </div>
-                <input id="master-input" type="range" min="0" max="1" step="0.01" value="0.82" />
-              </div>
-            </div>
+            <div id="knobs-grid" class="knobs-grid"></div>
           </section>
 
-          <details id="adv-details" class="module adv-details lab-only" open>
-            <summary>06 // ADVANCED DSP</summary>
+          <details id="adv-details" class="module adv-details lab-only" data-module-id="advanced" open>
+            <summary>06 // ADVANCED DSP <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span></summary>
             <div id="advanced-container" class="adv-grid"></div>
           </details>
         </aside>

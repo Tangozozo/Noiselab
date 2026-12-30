@@ -4,7 +4,8 @@ import { HybridDspEngine } from '../synthesis/hybrid-dsp.ts';
 
 type WorkletMessage =
   | { type: 'patch'; patch: SynthPatch }
-  | { type: 'active'; active: boolean };
+  | { type: 'active'; active: boolean }
+  | { type: 'record'; recording: boolean };
 
 const FALLBACK_PATCH: SynthPatch = {
   engineVersion: ENGINE_VERSION,
@@ -46,11 +47,19 @@ const FALLBACK_PATCH: SynthPatch = {
   delayTimeMs: 260,
   delayFeedback: 0.45,
   delayMix: 0.35,
+  reverbMix: 0.28,
+  reverbDecay: 0.75,
+  reverbDamp: 0.55,
+  reverbFreeze: false,
   masterGain: 0.8,
 };
 
 class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
   private engine: HybridDspEngine;
+  private recBufL = new Float32Array(4096);
+  private recBufR = new Float32Array(4096);
+  private recOffset = 0;
+  private recording = false;
 
   constructor() {
     super();
@@ -62,8 +71,27 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
         this.engine.setTargetPatch(msg.patch);
       } else if (msg.type === 'active') {
         this.engine.setActive(msg.active);
+      } else if (msg.type === 'record') {
+        if (!msg.recording && this.recording) {
+          this.flushRecording();
+        }
+        this.recording = msg.recording;
+        if (msg.recording) {
+          this.recOffset = 0;
+        }
       }
     };
+  }
+
+  private flushRecording(): void {
+    if (this.recOffset === 0) return;
+    const left = this.recBufL.slice(0, this.recOffset);
+    const right = this.recBufR.slice(0, this.recOffset);
+    this.recOffset = 0;
+    this.port.postMessage(
+      { type: 'record-chunk', left, right },
+      [left.buffer as ArrayBuffer, right.buffer as ArrayBuffer],
+    );
   }
 
   override process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
@@ -74,6 +102,18 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
     if (!outL || !outR) return true;
 
     this.engine.processBlock(outL, outR);
+
+    if (this.recording) {
+      const len = outL.length;
+      for (let i = 0; i < len; i++) {
+        this.recBufL[this.recOffset] = outL[i] ?? 0;
+        this.recBufR[this.recOffset] = outR[i] ?? 0;
+        this.recOffset++;
+        if (this.recOffset >= this.recBufL.length) {
+          this.flushRecording();
+        }
+      }
+    }
     return true;
   }
 }

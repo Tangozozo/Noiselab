@@ -1,7 +1,7 @@
 import type { FilterMode, ModulatorMode, SynthPatch } from '../contracts/index.ts';
 
 type NumericPatchKey = {
-  [K in keyof SynthPatch]: SynthPatch[K] extends number ? K : never;
+  [K in keyof SynthPatch]-?: NonNullable<SynthPatch[K]> extends number ? K : never;
 }[keyof SynthPatch];
 
 interface RangeSpec {
@@ -12,10 +12,12 @@ interface RangeSpec {
   step: number;
   decimals: number;
   unit?: string;
+  defaultValue?: number;
 }
 
 interface GroupSpec {
-  title: string;
+  id: string;
+  tabLabel: string;
   selects?: {
     key: 'filterMode' | 'modMode';
     label: string;
@@ -26,7 +28,8 @@ interface GroupSpec {
 
 const GROUPS: readonly GroupSpec[] = [
   {
-    title: 'Sources',
+    id: 'sources',
+    tabLabel: 'Sources',
     ranges: [
       { key: 'subMix', label: 'Sub Osc Mix', min: 0, max: 1, step: 0.01, decimals: 2 },
       { key: 'noisePinkMix', label: 'Pink Noise', min: 0, max: 1, step: 0.01, decimals: 2 },
@@ -36,7 +39,8 @@ const GROUPS: readonly GroupSpec[] = [
     ],
   },
   {
-    title: 'Résonance & FM',
+    id: 'reso-fm',
+    tabLabel: 'Reso / FM',
     ranges: [
       { key: 'resonatorMix', label: 'Karplus Mix', min: 0, max: 1, step: 0.01, decimals: 2 },
       { key: 'resonatorDecay', label: 'Karplus Decay', min: 0.85, max: 0.996, step: 0.002, decimals: 3 },
@@ -48,7 +52,8 @@ const GROUPS: readonly GroupSpec[] = [
     ],
   },
   {
-    title: 'Filtre & Modulation',
+    id: 'filter-mod',
+    tabLabel: 'Filter / Mod',
     selects: [
       {
         key: 'filterMode',
@@ -77,7 +82,8 @@ const GROUPS: readonly GroupSpec[] = [
     ],
   },
   {
-    title: 'Gritty & Space',
+    id: 'grit-space',
+    tabLabel: 'Grit / Space',
     ranges: [
       { key: 'drive', label: 'Drive', min: 1, max: 18, step: 0.1, decimals: 1, unit: 'x' },
       { key: 'asymmetry', label: 'Asymmetry', min: 0, max: 0.4, step: 0.01, decimals: 2 },
@@ -86,6 +92,9 @@ const GROUPS: readonly GroupSpec[] = [
       { key: 'delayTimeMs', label: 'Delay Time', min: 20, max: 900, step: 5, decimals: 0, unit: 'ms' },
       { key: 'delayFeedback', label: 'Delay Feedback', min: 0, max: 0.88, step: 0.01, decimals: 2 },
       { key: 'delayMix', label: 'Delay Mix', min: 0, max: 1, step: 0.01, decimals: 2 },
+      { key: 'reverbMix', label: 'Reverb Mix', min: 0, max: 1, step: 0.01, decimals: 2, defaultValue: 0.25 },
+      { key: 'reverbDecay', label: 'Reverb Decay', min: 0.2, max: 0.98, step: 0.01, decimals: 2, defaultValue: 0.72 },
+      { key: 'reverbDamp', label: 'Reverb Damp', min: 0.05, max: 0.95, step: 0.01, decimals: 2, defaultValue: 0.55 },
     ],
   },
 ];
@@ -96,6 +105,8 @@ export class AdvancedPanel {
     { input: HTMLInputElement; valEl: HTMLSpanElement; spec: RangeSpec }
   >();
   private readonly selectControls = new Map<'filterMode' | 'modMode', HTMLSelectElement>();
+  private readonly tabButtons = new Map<string, HTMLButtonElement>();
+  private readonly tabPanels = new Map<string, HTMLDivElement>();
   private currentPatch: SynthPatch;
 
   constructor(
@@ -106,13 +117,30 @@ export class AdvancedPanel {
   ) {
     this.currentPatch = { ...initialPatch };
 
-    for (const group of GROUPS) {
-      const col = document.createElement('div');
-      col.className = 'adv-group';
+    const tabBar = document.createElement('div');
+    tabBar.className = 'adv-tabs';
+    tabBar.setAttribute('role', 'tablist');
 
-      const heading = document.createElement('h3');
-      heading.textContent = group.title;
-      col.appendChild(heading);
+    const body = document.createElement('div');
+    body.className = 'adv-tab-body';
+
+    for (let idx = 0; idx < GROUPS.length; idx++) {
+      const group = GROUPS[idx]!;
+      const tabBtn = document.createElement('button');
+      tabBtn.type = 'button';
+      tabBtn.id = `adv-tab-${group.id}`;
+      tabBtn.className = 'adv-tab-btn';
+      tabBtn.textContent = group.tabLabel;
+      tabBtn.setAttribute('role', 'tab');
+      tabBtn.setAttribute('aria-selected', String(idx === 0));
+      tabBtn.addEventListener('click', () => this.activateTab(group.id));
+      tabBar.appendChild(tabBtn);
+      this.tabButtons.set(group.id, tabBtn);
+
+      const panel = document.createElement('div');
+      panel.className = 'adv-group';
+      panel.setAttribute('role', 'tabpanel');
+      panel.hidden = idx !== 0;
 
       if (group.selects) {
         for (const selSpec of group.selects) {
@@ -145,7 +173,7 @@ export class AdvancedPanel {
 
           this.selectControls.set(selSpec.key, select);
           field.append(label, select);
-          col.appendChild(field);
+          panel.appendChild(field);
         }
       }
 
@@ -181,13 +209,27 @@ export class AdvancedPanel {
 
         this.rangeControls.set(spec.key, { input, valEl, spec });
         field.append(label, input);
-        col.appendChild(field);
+        panel.appendChild(field);
       }
 
-      container.appendChild(col);
+      body.appendChild(panel);
+      this.tabPanels.set(group.id, panel);
     }
 
+    container.append(tabBar, body);
+    this.activateTab(GROUPS[0]!.id);
     this.syncFromPatch(initialPatch);
+  }
+
+  activateTab(tabId: string): void {
+    for (const [id, btn] of this.tabButtons) {
+      const active = id === tabId;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    }
+    for (const [id, panel] of this.tabPanels) {
+      panel.hidden = id !== tabId;
+    }
   }
 
   syncFromPatch(patch: SynthPatch): void {
@@ -197,7 +239,7 @@ export class AdvancedPanel {
       select.value = String(patch[key]);
     }
     for (const [key, ctrl] of this.rangeControls) {
-      const val = patch[key];
+      const val = patch[key] ?? ctrl.spec.defaultValue ?? ctrl.spec.min;
       ctrl.input.value = String(val);
       ctrl.valEl.textContent = val.toFixed(ctrl.spec.decimals);
     }

@@ -1,22 +1,21 @@
-# NoiseLab — Évaluation Finale (`FINAL_EVALUATION.md`)
+# NoiseLab — Évaluation Finale V2.3 (`FINAL_EVALUATION.md`)
 
-> Basée sur les résultats réels du projet, la QA E2E navigateur et l'**audit technique indépendant (Phase 10)** réalisé en lecture seule.
+> Mise à jour V2.3 reflétant l'état réel vérifié du dépôt (`61/61` tests Vitest, build Vite `dist/` et QA E2E Chromium).
 
 ## 1. Grille d'évaluation pondérée
 
 | Domaine | Pondération | Note /10 | Justification, preuves & limites |
 |---|---:|---:|---|
-| **Identité artistique** | 20 % | **7.5 / 10** | Esthétique laboratoire `NL-01` cohérente (`#07080a`, acier, chrome, orange signal `#f97316`), sliders usinés, LED d'état, 8 familles sonores et 3 archétypes visuels associés. Limite : pas de typographie display custom embarquée. |
-| **Qualité de la visualisation 3D** | 20 % | **7.0 / 10** | 3 prototypes GLSL distincts (`Industrial Resonance`, `Digital Corruption` instancié Bayer 4x4, `Sonic Matter` Chladni), orbite/zoom/reset, 4 paliers + `Off`. Limite : pas de post-processing ni calcul analytique de normales après vertex displacement. |
-| **Relation audio / visuel** | 20 % | **7.2 / 10** | Chaîne explicite `AudioWorklet → AnalyserNode (fftSize=2048) → AudioFeatureExtractor → AudioFeatureFrame → GLSL` + `ScopeCanvas` 2D + mapping automatique par famille. Limite : pas de lien direct avec la phase des modulateurs internes. |
-| **Ergonomie** | 10 % | **7.8 / 10** | Switch à chaud `DIRECT` / `LAB`, raccourci `Espace`, `AdvancedPanel` relié à `PatchHistory`, calibration exacte de `Tone`, et **export WAV asynchrone via Web Worker** (UI non bloquée). |
-| **Qualité technique** | 10 % | **8.3 / 10** | Architecture acyclique (`contracts/`), zéro `Math.random()`, validation stricte des presets, plafond `-0.3 dBFS`, `tsc --strict` vert, et **correction post-audit** des allocations dans `LorenzModulator.step()` et `HybridDspEngine`. |
-| **Performance** | 10 % | **8.2 / 10** | Moteur DSP à ~1–1.7 % du temps réel, 1–5 draw calls GPU, chunk `three` isolé (`134 kB` gzip), zéro allocation temps réel, et export WAV déporté en Web Worker. |
-| **Fiabilité et tests** | 10 % | **6.8 / 10** | 38/38 tests Vitest + vérifications E2E Chromium `0` erreur console. Limite : Firefox et Safari non testés ; `AudioEngine` non testé unitairement hors navigateur. |
+| **Identité artistique** | 20 % | **8.2 / 10** | Cockpit 3 colonnes `NL-01` sombre/acier/chrome/orange signal, encodeurs rotatifs SVG usinés, favicon SVG inline, 8 familles et 12 Factory Presets curatés. |
+| **Qualité de la visualisation 3D** | 20 % | **8.0 / 10** | 3 prototypes GLSL distincts (`Industrial Resonance` avec normales dérivées `dFdx`/`dFdy` + Fresnel, `Digital Corruption` Bayer 4×4 + scanlines, `Sonic Matter` Chladni), vrai palier `Ultra`, recadrage caméra et auto-orbit. |
+| **Relation audio / visuel** | 20 % | **8.3 / 10** | Chaîne explicite `AudioWorklet → AnalyserNode (getFloatFrequencyData linéaire) → AudioFeatureExtractor → GLSL`, `ScopeCanvas` 2D `WAVE`/`SPEC LOG`, et routage audio → zones 3D configurable. |
+| **Ergonomie** | 10 % | **8.4 / 10** | Modes `DIRECT` / `LAB (Pro)`, `PatchController` idempotent avec `Undo/Redo`, `Morph A↔B`, clavier PC + Web MIDI, `REC WAV`, `REC WEBM`, export WAV 16/32-bit en Web Worker et partage par URL `#v=1&...`. |
+| **Qualité technique** | 10 % | **8.9 / 10** | Architecture acyclique (`contracts/`), zéro `Math.random()`, SVF ZDF Cytomic, `DcBlocker`, `DarkFdnReverb` + `Freeze`, `reseed()` 0 allocation, validation JSON stricte avec hydratation V1. |
+| **Performance** | 10 % | **8.5 / 10** | Moteur DSP ~1.2–2.2 % du temps réel (5 s @ 48 kHz), 1–5 draw calls GPU (`71–145 FPS` en `High`/`Ultra`), chunk `three` isolé (`134.4 kB` gzip). |
+| **Fiabilité et tests** | 10 % | **7.8 / 10** | **10 fichiers · 61/61 tests Vitest** + QA E2E Chromium `0` erreur console. Limite : Firefox, Edge, Safari et contrôleur MIDI matériel non testés localement. |
 
-**Note globale pondérée : 7.45 / 10**
+**Note globale pondérée : 8.27 / 10**
 
-## 2. Prochaines améliorations priorisées (Post-V1)
-1. Déplacer `exportPatchToWav` (durées ≥ 10 s) dans un Web Worker pour ne jamais figer l'UI.
-2. Brancher `AdvancedPanel` sur `PatchHistory` (`change` event) pour un `Undo/Redo` complet sur tous les paramètres pro.
-3. Ajouter une suite Playwright CI multi-navigateurs (Chromium + Firefox) et nettoyer l'import des utilitaires partagés hors `src/prototypes/` vers `src/core/`.
+## 2. Limites connues
+- Tests navigateur automatisés exécutés sur Chromium uniquement (Firefox/Edge/Safari à valider manuellement).
+- Web MIDI validé sans périphérique matériel connecté (`MIDI OFF`).

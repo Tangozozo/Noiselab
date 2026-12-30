@@ -1,7 +1,7 @@
-import type { ExportOptions, ExportResult } from '../contracts/index.ts';
+import type { ExportOptions, ExportResult, WavSampleFormat } from '../contracts/index.ts';
 import { HybridDspEngine, renderPatchOffline } from '../synthesis/hybrid-dsp.ts';
-import { analyzeStereoBuffer } from '../prototypes/dsp-metrics.ts';
-import { clamp } from '../prototypes/dsp-utils.ts';
+import { analyzeStereoBuffer } from '../core/dsp-metrics.ts';
+import { clamp } from '../core/dsp-utils.ts';
 
 function writeAscii(view: DataView, offset: number, text: string): void {
   for (let i = 0; i < text.length; i++) {
@@ -66,6 +66,66 @@ export function encodeWavPcm16Channels(
   return new Uint8Array(buffer);
 }
 
+/** Encodes Mono (1ch) or Stereo (2ch) IEEE 32-bit Float WAV (format tag 3). */
+export function encodeWavFloat32Channels(
+  left: Float32Array,
+  right: Float32Array | null,
+  sampleRate: number,
+): Uint8Array {
+  const numChannels = right ? 2 : 1;
+  const numSamples = right ? Math.min(left.length, right.length) : left.length;
+  const bitsPerSample = 32;
+  const blockAlign = numChannels * 4;
+  const byteRate = sampleRate * blockAlign;
+  const dataSize = numSamples * blockAlign;
+
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+
+  writeAscii(view, 0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeAscii(view, 8, 'WAVE');
+
+  writeAscii(view, 12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 3, true); // WAVE_FORMAT_IEEE_FLOAT
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, byteRate, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, bitsPerSample, true);
+
+  writeAscii(view, 36, 'data');
+  view.setUint32(40, dataSize, true);
+
+  let offset = 44;
+  if (right) {
+    for (let i = 0; i < numSamples; i++) {
+      view.setFloat32(offset, clampSample(left[i] ?? 0), true);
+      view.setFloat32(offset + 4, clampSample(right[i] ?? 0), true);
+      offset += 8;
+    }
+  } else {
+    for (let i = 0; i < numSamples; i++) {
+      view.setFloat32(offset, clampSample(left[i] ?? 0), true);
+      offset += 4;
+    }
+  }
+
+  return new Uint8Array(buffer);
+}
+
+export function encodeWavChannels(
+  left: Float32Array,
+  right: Float32Array | null,
+  sampleRate: number,
+  format: WavSampleFormat = 'pcm16',
+): Uint8Array {
+  return format === 'float32'
+    ? encodeWavFloat32Channels(left, right, sampleRate)
+    : encodeWavPcm16Channels(left, right, sampleRate);
+}
+
 /**
  * Exports a SynthPatch to WAV PCM 16-bit (Mono or Stereo),
  * with optional equal-power cosine crossfade for click-free seamless looping.
@@ -118,6 +178,7 @@ export function exportPatchToWav(options: ExportOptions): ExportResult {
   }
 
   const metrics = analyzeStereoBuffer(left, right, sr);
+  const format: WavSampleFormat = options.format ?? 'pcm16';
 
   let wavBytes: Uint8Array;
   if (options.channels === 1) {
@@ -125,9 +186,9 @@ export function exportPatchToWav(options: ExportOptions): ExportResult {
     for (let i = 0; i < mono.length; i++) {
       mono[i] = ((left[i] ?? 0) + (right[i] ?? 0)) * 0.5;
     }
-    wavBytes = encodeWavPcm16Channels(mono, null, sr);
+    wavBytes = encodeWavChannels(mono, null, sr, format);
   } else {
-    wavBytes = encodeWavPcm16Channels(left, right, sr);
+    wavBytes = encodeWavChannels(left, right, sr, format);
   }
 
   return {
@@ -137,5 +198,6 @@ export function exportPatchToWav(options: ExportOptions): ExportResult {
     channels: options.channels,
     peakDb: metrics.peakDb,
     audioHash: metrics.audioHash,
+    format,
   };
 }

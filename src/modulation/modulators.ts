@@ -1,17 +1,24 @@
-import type { PRNG } from '../prototypes/prng.ts';
-import { TWO_PI, clamp } from '../prototypes/dsp-utils.ts';
+import type { PRNG } from '../core/prng.ts';
+import { TWO_PI, clamp } from '../core/dsp-utils.ts';
 
 /** Bounded discretized Lorenz chaotic attractor [-1, 1] per axis (zero allocation). */
 export class LorenzModulator {
-  private x: number;
-  private y: number;
-  private z: number;
+  private x = 0.1;
+  private y = 0;
+  private z = 25;
   readonly out = { x: 0, y: 0, z: 0 };
 
   constructor(rng: PRNG) {
+    this.reset(rng);
+  }
+
+  reset(rng: PRNG): void {
     this.x = 0.1 + rng.bipolar() * 0.05;
     this.y = 0;
     this.z = 25;
+    this.out.x = 0;
+    this.out.y = 0;
+    this.out.z = 0;
   }
 
   step(rateHz: number, sampleRate: number): { x: number; y: number; z: number } {
@@ -39,7 +46,12 @@ export class SampleAndHoldModulator {
 
   constructor(rng: PRNG) {
     this.rng = rng;
-    this.current = rng.bipolar();
+    this.reset();
+  }
+
+  reset(): void {
+    this.counter = 0;
+    this.current = this.rng.bipolar();
   }
 
   step(rateHz: number, sampleRate: number): number {
@@ -55,9 +67,13 @@ export class SampleAndHoldModulator {
 
 /** Continuous sine LFO modulator. */
 export class LfoModulator {
-  private phase: number;
+  private phase = 0;
 
   constructor(rng: PRNG) {
+    this.reset(rng);
+  }
+
+  reset(rng: PRNG): void {
     this.phase = rng.next() * TWO_PI;
   }
 

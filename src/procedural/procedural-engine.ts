@@ -8,8 +8,8 @@ import {
   type SoundFamilyId,
   type SynthPatch,
 } from '../contracts/index.ts';
-import { createPRNG, hashSeed } from '../prototypes/prng.ts';
-import { clamp } from '../prototypes/dsp-utils.ts';
+import { createPRNG, hashSeed } from '../core/prng.ts';
+import { clamp } from '../core/dsp-utils.ts';
 
 const FAMILIES: readonly FamilyDescriptor[] = [
   {
@@ -61,6 +61,23 @@ const FAMILIES: readonly FamilyDescriptor[] = [
     defaultBaseFreqHz: 74,
   },
 ] as const;
+
+const DARK_SCALE_HZ = [
+  32.7, 34.65, 38.89, 43.65, 46.25, 49.0, 55.0, 58.27, 65.41,
+  73.42, 77.78, 87.31, 98.0, 110.0, 130.81, 146.83, 164.81, 196.0,
+] as const;
+
+const ARCHETYPES = [
+  { name: 'Abyssal Drone', tone: [0.15, 0.42], grit: [0.25, 0.55], chaos: [0.35, 0.7], space: [0.55, 0.9], filter: 'lp' as const },
+  { name: 'Corroded Tape', tone: [0.25, 0.58], grit: [0.4, 0.75], chaos: [0.5, 0.85], space: [0.35, 0.7], filter: 'lp' as const },
+  { name: 'High-Voltage Arc', tone: [0.5, 0.85], grit: [0.6, 0.95], chaos: [0.55, 0.95], space: [0.15, 0.45], filter: 'bp' as const },
+  { name: 'Metallic Cavern', tone: [0.38, 0.78], grit: [0.25, 0.6], chaos: [0.3, 0.65], space: [0.6, 0.95], filter: 'bp' as const },
+  { name: 'Broken Broadcast', tone: [0.45, 0.8], grit: [0.45, 0.8], chaos: [0.6, 0.95], space: [0.2, 0.55], filter: 'bp' as const },
+  { name: 'Rhythmic Forge', tone: [0.3, 0.68], grit: [0.55, 0.9], chaos: [0.35, 0.75], space: [0.25, 0.6], filter: 'lp' as const },
+] as const;
+
+const NAME_ADJ = ['IRON', 'RUST', 'VOID', 'SUB', 'STATIC', 'CRYO', 'COLD', 'OXIDE', 'ASH', 'BLACK'] as const;
+const NAME_NOUN = ['SILO', 'TURBINE', 'CORE', 'DRIFT', 'SIGNAL', 'VAULT', 'ARC', 'REEL', 'GRID', 'NODE'] as const;
 
 const DEFAULT_MACROS: MacroParams = {
   baseFreqHz: 55,
@@ -142,6 +159,8 @@ export class ProceduralEngine implements ProceduralEnginePort {
       wowFlutter: clamp(patch.wowFlutter * (0.3 + m.chaos * 1.2), 0, 1),
       delayMix: clamp(0.1 + m.space * 0.65, 0, 1),
       delayFeedback: clamp(0.15 + m.space * 0.68, 0, 0.88),
+      reverbMix: clamp(0.08 + m.space * 0.78, 0, 1),
+      reverbDecay: clamp(0.45 + m.space * 0.49, 0.2, 0.96),
       grainMix:
         patch.family === 'dystopian-atmospheres' || patch.family === 'synthetic-environments'
           ? clamp(0.15 + m.space * 0.6, 0, 1)
@@ -177,6 +196,71 @@ export class ProceduralEngine implements ProceduralEnginePort {
       patch: varied,
       macros,
       seedHashHex: hashSeed(variationSeed, ENGINE_VERSION).toString(16).padStart(8, '0'),
+    };
+  }
+
+  /**
+   * Smart deterministic random preset generator:
+   * picks a contrasting family, dark phrygian/tritone fundamental, cohesive texture archetype,
+   * inharmonic metallic ratios, and anti-mud headroom constraints.
+   */
+  generateSmartRandom(
+    entropySeed: string,
+    excludeFamily?: SoundFamilyId,
+  ): GeneratedPatch & { suggestedName: string } {
+    const rng = createPRNG(`SMART:${ENGINE_VERSION}:${entropySeed}`);
+    const candidates = excludeFamily
+      ? FAMILIES.filter((f) => f.id !== excludeFamily)
+      : FAMILIES;
+    const chosenFamily = rng.pick(candidates).id;
+    const arch = rng.pick(ARCHETYPES);
+
+    // Pick a dark fundamental adapted to the family register
+    const isHighFam = chosenFamily === 'radio-transmission' || chosenFamily === 'electrical-interference';
+    const scaleSlice = isHighFam ? DARK_SCALE_HZ.slice(7) : DARK_SCALE_HZ.slice(0, 12);
+    const baseFreqHz = rng.pick(scaleSlice);
+
+    const macros: MacroParams = {
+      baseFreqHz,
+      tone: Number(rng.range(arch.tone[0], arch.tone[1]).toFixed(2)),
+      grit: Number(rng.range(arch.grit[0], arch.grit[1]).toFixed(2)),
+      chaos: Number(rng.range(arch.chaos[0], arch.chaos[1]).toFixed(2)),
+      space: Number(rng.range(arch.space[0], arch.space[1]).toFixed(2)),
+      masterGain: 0.82,
+    };
+
+    const generated = this.generate({
+      family: chosenFamily,
+      seed: entropySeed,
+      macros,
+    });
+
+    // Apply archetype filter & anti-mud guardrails
+    const patch: SynthPatch = {
+      ...generated.patch,
+      filterMode: arch.filter,
+      resonatorRatios: [
+        1,
+        Number(rng.range(1.31, 1.78).toFixed(3)),
+        Number(rng.range(2.11, 3.19).toFixed(3)),
+      ],
+      fmRatio: rng.pick([0.5, 0.707, 1.414, 1.732, 2.236, 2.618]),
+      delayFeedback:
+        macros.grit > 0.75
+          ? Math.min(generated.patch.delayFeedback, 0.65)
+          : generated.patch.delayFeedback,
+      resonanceQ:
+        macros.grit > 0.75
+          ? Math.min(generated.patch.resonanceQ, 7.5)
+          : generated.patch.resonanceQ,
+    };
+
+    const suggestedName = `${rng.pick(NAME_ADJ)} ${rng.pick(NAME_NOUN)} · ${generated.seedHashHex.slice(0, 4).toUpperCase()}`;
+    return {
+      patch,
+      macros,
+      seedHashHex: generated.seedHashHex,
+      suggestedName,
     };
   }
 
@@ -225,6 +309,10 @@ export class ProceduralEngine implements ProceduralEnginePort {
       delayTimeMs: rng.range(140, 480),
       delayFeedback: 0.45,
       delayMix: 0.35,
+      reverbMix: 0.28,
+      reverbDecay: 0.74,
+      reverbDamp: 0.55,
+      reverbFreeze: false,
       masterGain: 0.82,
     };
 
@@ -260,6 +348,9 @@ export class ProceduralEngine implements ProceduralEnginePort {
           modMode: 'sh',
           modRate: rng.range(4.5, 12),
           filterMode: 'bp',
+          reverbMix: 0.12,
+          reverbDecay: 0.48,
+          reverbDamp: 0.65,
         };
       case 'mechanical-decay':
         return {
@@ -277,6 +368,9 @@ export class ProceduralEngine implements ProceduralEnginePort {
           modMode: 'lorenz',
           modRate: rng.range(0.3, 1.1),
           filterMode: 'lp',
+          reverbMix: 0.4,
+          reverbDecay: 0.82,
+          reverbDamp: 0.62,
         };
       case 'radio-transmission':
         return {
@@ -312,6 +406,9 @@ export class ProceduralEngine implements ProceduralEnginePort {
           modMode: 'sh',
           modRate: rng.range(5, 14),
           filterMode: 'lp',
+          reverbMix: 0.12,
+          reverbDecay: 0.48,
+          reverbDamp: 0.65,
         };
       case 'dystopian-atmospheres':
         return {
@@ -332,6 +429,9 @@ export class ProceduralEngine implements ProceduralEnginePort {
           modRate: rng.range(0.25, 0.9),
           wowFlutter: 0.4,
           filterMode: 'lp',
+          reverbMix: 0.62,
+          reverbDecay: 0.92,
+          reverbDamp: 0.68,
         };
       case 'metallic-resonance':
         return {
@@ -348,6 +448,9 @@ export class ProceduralEngine implements ProceduralEnginePort {
           ringMix: 0.35,
           modMode: 'lorenz',
           filterMode: 'bp',
+          reverbMix: 0.52,
+          reverbDecay: 0.88,
+          reverbDamp: 0.32,
         };
       case 'synthetic-environments':
         return {
@@ -363,6 +466,9 @@ export class ProceduralEngine implements ProceduralEnginePort {
           modMode: 'lorenz',
           modRate: rng.range(0.7, 2.5),
           filterMode: 'lp',
+          reverbMix: 0.48,
+          reverbDecay: 0.86,
+          reverbDamp: 0.45,
         };
     }
   }

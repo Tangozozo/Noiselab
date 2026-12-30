@@ -1,0 +1,259 @@
+import { clamp } from '../core/dsp-utils.ts';
+
+const LAYOUT_KEY = 'noiselab.layout.v1';
+const DEFAULT_LEFT_W = 300;
+const DEFAULT_RIGHT_W = 310;
+const DEFAULT_LEFT_ORDER = ['proc', 'presets', 'export', 'telemetry'];
+const DEFAULT_RIGHT_ORDER = ['sound', 'advanced'];
+
+interface SavedLayout {
+  leftW: number;
+  rightW: number;
+  leftOrder: string[];
+  rightOrder: string[];
+}
+
+/**
+ * Manages resizable cockpit splitters (shrinking/expanding the 3D window)
+ * and free Drag & Drop reordering of control modules across both side racks.
+ */
+export class LayoutManager {
+  private readonly cockpit: HTMLElement;
+  private readonly rackLeft: HTMLElement;
+  private readonly rackRight: HTMLElement;
+  private readonly splitterLeft: HTMLElement;
+  private readonly splitterRight: HTMLElement;
+
+  private leftW = DEFAULT_LEFT_W;
+  private rightW = DEFAULT_RIGHT_W;
+  private draggedId: string | null = null;
+
+  constructor(
+    cockpit: HTMLElement,
+    rackLeft: HTMLElement,
+    rackRight: HTMLElement,
+    splitterLeft: HTMLElement,
+    splitterRight: HTMLElement,
+  ) {
+    this.cockpit = cockpit;
+    this.rackLeft = rackLeft;
+    this.rackRight = rackRight;
+    this.splitterLeft = splitterLeft;
+    this.splitterRight = splitterRight;
+
+    this.restoreLayout();
+    this.bindSplitters();
+    this.bindModuleDragAndDrop();
+  }
+
+  private applyWidths(): void {
+    const maxTotal = Math.max(460, this.cockpit.clientWidth - 220);
+    if (this.leftW + this.rightW > maxTotal) {
+      const ratio = maxTotal / (this.leftW + this.rightW);
+      this.leftW = Math.max(220, Math.floor(this.leftW * ratio));
+      this.rightW = Math.max(240, Math.floor(this.rightW * ratio));
+    }
+    this.cockpit.style.setProperty('--left-w', `${this.leftW}px`);
+    this.cockpit.style.setProperty('--right-w', `${this.rightW}px`);
+  }
+
+  private bindSplitters(): void {
+    const attach = (splitter: HTMLElement, side: 'left' | 'right') => {
+      let dragging = false;
+      let startX = 0;
+      let startW = 0;
+
+      splitter.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        dragging = true;
+        startX = e.clientX;
+        startW = side === 'left' ? this.leftW : this.rightW;
+        splitter.classList.add('active');
+        splitter.setPointerCapture(e.pointerId);
+      });
+
+      splitter.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - startX;
+        if (side === 'left') {
+          const maxLeft = Math.max(220, this.cockpit.clientWidth - this.rightW - 212);
+          this.leftW = Math.round(clamp(startW + dx, 220, Math.min(580, maxLeft)));
+        } else {
+          const maxRight = Math.max(240, this.cockpit.clientWidth - this.leftW - 212);
+          this.rightW = Math.round(clamp(startW - dx, 240, Math.min(600, maxRight)));
+        }
+        this.applyWidths();
+      });
+
+      const end = () => {
+        if (!dragging) return;
+        dragging = false;
+        splitter.classList.remove('active');
+        this.saveLayout();
+      };
+      splitter.addEventListener('pointerup', end);
+      splitter.addEventListener('pointercancel', end);
+    };
+
+    attach(this.splitterLeft, 'left');
+    attach(this.splitterRight, 'right');
+  }
+
+  private getModuleElements(): HTMLElement[] {
+    return Array.from(this.cockpit.querySelectorAll<HTMLElement>('.module[data-module-id]'));
+  }
+
+  private bindModuleDragAndDrop(): void {
+    for (const mod of this.getModuleElements()) {
+      mod.draggable = true;
+
+      mod.addEventListener('dragstart', (e) => {
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT')) {
+          e.preventDefault();
+          return;
+        }
+        this.draggedId = mod.dataset.moduleId ?? null;
+        mod.classList.add('dragging');
+        if (e.dataTransfer && this.draggedId) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', this.draggedId);
+        }
+      });
+
+      mod.addEventListener('dragend', () => {
+        this.draggedId = null;
+        mod.classList.remove('dragging');
+        for (const el of this.getModuleElements()) {
+          el.classList.remove('drop-target');
+        }
+      });
+
+      mod.addEventListener('dragover', (e) => {
+        if (!this.draggedId || this.draggedId === mod.dataset.moduleId) return;
+        e.preventDefault();
+        mod.classList.add('drop-target');
+      });
+
+      mod.addEventListener('dragleave', () => {
+        mod.classList.remove('drop-target');
+      });
+
+      mod.addEventListener('drop', (e) => {
+        e.preventDefault();
+        mod.classList.remove('drop-target');
+        const id = this.draggedId ?? e.dataTransfer?.getData('text/plain');
+        if (!id || id === mod.dataset.moduleId) return;
+        const draggedEl = this.cockpit.querySelector<HTMLElement>(`.module[data-module-id="${id}"]`);
+        const parentRack = mod.parentElement;
+        if (!draggedEl || !parentRack) return;
+
+        const rect = mod.getBoundingClientRect();
+        const insertAfter = e.clientY > rect.top + rect.height * 0.5;
+        parentRack.insertBefore(draggedEl, insertAfter ? mod.nextSibling : mod);
+        this.saveLayout();
+      });
+    }
+
+    for (const rack of [this.rackLeft, this.rackRight]) {
+      rack.addEventListener('dragover', (e) => {
+        if (this.draggedId) e.preventDefault();
+      });
+      rack.addEventListener('drop', (e) => {
+        if (!this.draggedId) return;
+        const target = e.target as HTMLElement | null;
+        if (target && target.closest('.module[data-module-id]')) return;
+        e.preventDefault();
+        const draggedEl = this.cockpit.querySelector<HTMLElement>(
+          `.module[data-module-id="${this.draggedId}"]`,
+        );
+        if (draggedEl) {
+          rack.appendChild(draggedEl);
+          this.saveLayout();
+        }
+      });
+    }
+  }
+
+  private collectIds(rack: HTMLElement): string[] {
+    return Array.from(rack.querySelectorAll<HTMLElement>(':scope > .module[data-module-id]'))
+      .map((el) => el.dataset.moduleId ?? '')
+      .filter(Boolean);
+  }
+
+  private saveLayout(): void {
+    try {
+      const payload: SavedLayout = {
+        leftW: this.leftW,
+        rightW: this.rightW,
+        leftOrder: this.collectIds(this.rackLeft),
+        rightOrder: this.collectIds(this.rackRight),
+      };
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify(payload));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  private applyOrder(leftOrder: string[], rightOrder: string[]): void {
+    const byId = new Map<string, HTMLElement>();
+    for (const mod of this.getModuleElements()) {
+      const id = mod.dataset.moduleId;
+      if (id) byId.set(id, mod);
+    }
+
+    for (const id of leftOrder) {
+      const el = byId.get(id);
+      if (el) {
+        this.rackLeft.appendChild(el);
+        byId.delete(id);
+      }
+    }
+    for (const id of rightOrder) {
+      const el = byId.get(id);
+      if (el) {
+        this.rackRight.appendChild(el);
+        byId.delete(id);
+      }
+    }
+    // Append any remaining modules to left rack
+    for (const [, el] of byId) {
+      this.rackLeft.appendChild(el);
+    }
+  }
+
+  private restoreLayout(): void {
+    try {
+      const raw = localStorage.getItem(LAYOUT_KEY);
+      if (!raw) {
+        this.applyWidths();
+        return;
+      }
+      const parsed = JSON.parse(raw) as Partial<SavedLayout>;
+      if (typeof parsed.leftW === 'number' && Number.isFinite(parsed.leftW)) {
+        this.leftW = clamp(parsed.leftW, 220, 580);
+      }
+      if (typeof parsed.rightW === 'number' && Number.isFinite(parsed.rightW)) {
+        this.rightW = clamp(parsed.rightW, 240, 600);
+      }
+      if (Array.isArray(parsed.leftOrder) && Array.isArray(parsed.rightOrder)) {
+        this.applyOrder(parsed.leftOrder, parsed.rightOrder);
+      }
+    } catch {
+      // fallback to defaults
+    }
+    this.applyWidths();
+  }
+
+  resetLayout(): void {
+    this.leftW = DEFAULT_LEFT_W;
+    this.rightW = DEFAULT_RIGHT_W;
+    this.applyOrder(DEFAULT_LEFT_ORDER, DEFAULT_RIGHT_ORDER);
+    this.applyWidths();
+    try {
+      localStorage.removeItem(LAYOUT_KEY);
+    } catch {
+      // ignore
+    }
+  }
+}

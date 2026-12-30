@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { AudioFeatureFrame, RenderQualityTier } from '../../contracts/index.ts';
-import type { VisualPrototype } from './visual-prototype.ts';
+import type { VisualPrototype, VisualRenderParams } from './visual-prototype.ts';
 
 const CORRUPT_VERT = /* glsl */ `
   attribute float aSlice;
@@ -10,6 +10,7 @@ const CORRUPT_VERT = /* glsl */ `
   uniform float uLowMid;
   uniform float uAir;
   uniform float uTransient;
+  uniform float uGlitch;
 
   varying float vSlice;
   varying float vGlitch;
@@ -26,13 +27,13 @@ const CORRUPT_VERT = /* glsl */ `
     vSlice = aSlice;
     vUvLocal = uv;
 
-    // Quantized stepped time for controlled digital fracture
     float stepT = floor(uTime * (8.0 + uAir * 22.0));
     float rnd = hash11(aSlice * 113.0 + stepT);
-    float trigger = step(0.84 - uTransient * 0.45 - uAir * 0.2, rnd);
+    float thresh = clamp(0.92 - uGlitch * 0.25 - uTransient * 0.35 - uAir * 0.18, 0.15, 0.98);
+    float trigger = step(thresh, rnd);
 
-    float shearX = (hash11(aSlice * 37.0 + stepT) - 0.5) * 2.0 * trigger * (0.18 + uTransient * 0.75 + uSubBass * 0.3);
-    float shearZ = (hash11(aSlice * 71.0 + stepT) - 0.5) * 2.0 * trigger * (0.12 + uLowMid * 0.45);
+    float shearX = (hash11(aSlice * 37.0 + stepT) - 0.5) * 2.0 * trigger * (0.12 + uGlitch * 0.55 + uTransient * 0.55 + uSubBass * 0.25);
+    float shearZ = (hash11(aSlice * 71.0 + stepT) - 0.5) * 2.0 * trigger * (0.1 + uGlitch * 0.35 + uLowMid * 0.35);
     float scaleX = 1.0 + sin(aSlice * 14.0 + uTime * 2.2) * (0.12 + uSubBass * 0.45);
 
     vGlitch = trigger;
@@ -51,13 +52,14 @@ const CORRUPT_VERT = /* glsl */ `
 const CORRUPT_FRAG = /* glsl */ `
   uniform float uRms;
   uniform float uTransient;
+  uniform float uMaterial;
+  uniform float uGlitch;
   uniform vec3 uFamilyTint;
 
   varying float vSlice;
   varying float vGlitch;
   varying vec2 vUvLocal;
 
-  // Ordered 4x4 Bayer dithering matrix normalized [0..1]
   float bayer4(vec2 p) {
     int x = int(mod(p.x, 4.0));
     int y = int(mod(p.y, 4.0));
@@ -81,14 +83,19 @@ const CORRUPT_FRAG = /* glsl */ `
   }
 
   void main() {
+    float scanline = 0.86 + 0.14 * sin(gl_FragCoord.y * 1.5);
     float lum = clamp(0.18 + vSlice * 0.45 + uRms * 0.45, 0.0, 1.0);
     float dither = step(bayer4(gl_FragCoord.xy), lum);
 
     vec3 dark = vec3(0.03, 0.035, 0.045);
-    vec3 steel = vec3(0.45, 0.50, 0.58);
+    vec3 steel = vec3(0.45, 0.50, 0.58) * uMaterial * scanline;
     vec3 accent = mix(vec3(0.97, 0.45, 0.09), uFamilyTint, 0.4);
 
+    // Subtle chromatic edge aberration driven by uGlitch + uTransient
+    float chromaSplit = vGlitch * (0.15 + uGlitch * 0.35 + uTransient * 0.35);
     vec3 col = mix(dark, steel, dither * 0.75);
+    col.r += chromaSplit * 0.35;
+    col.b += chromaSplit * 0.18 * step(0.5, fract(vUvLocal.x * 6.0));
     col = mix(col, accent, vGlitch * (0.45 + uTransient * 0.55));
 
     gl_FragColor = vec4(col, 1.0);
@@ -99,7 +106,7 @@ const CORRUPT_FRAG = /* glsl */ `
 
 /**
  * Prototype B — DIGITAL CORRUPTION
- * 192 instanced monolith strata in 1 draw call + Bayer 4x4 dithering + quantized vector shear.
+ * Up to 256 instanced monolith strata in 1 draw call + Bayer 4x4 dithering + scanlines/chromatic edge.
  */
 export class DigitalCorruptionPrototype implements VisualPrototype {
   readonly id = 'proto-b' as const;
@@ -109,7 +116,7 @@ export class DigitalCorruptionPrototype implements VisualPrototype {
   private mat: THREE.ShaderMaterial | null = null;
 
   mount(scene: THREE.Scene, quality: Exclude<RenderQualityTier, 'off'>): void {
-    const count = quality === 'high' ? 192 : quality === 'medium' ? 128 : 64;
+    const count = quality === 'ultra' ? 256 : quality === 'high' ? 192 : quality === 'medium' ? 128 : 64;
     const height = 2.1;
     const sliceH = height / count;
 
@@ -128,6 +135,8 @@ export class DigitalCorruptionPrototype implements VisualPrototype {
         uLowMid: { value: 0 },
         uAir: { value: 0 },
         uTransient: { value: 0 },
+        uMaterial: { value: 1.0 },
+        uGlitch: { value: 0.6 },
         uFamilyTint: { value: new THREE.Color(0xf97316) },
       },
       vertexShader: CORRUPT_VERT,
@@ -154,6 +163,7 @@ export class DigitalCorruptionPrototype implements VisualPrototype {
     dtSec: number,
     elapsedSec: number,
     familyTint: THREE.Color,
+    renderParams?: VisualRenderParams,
   ): void {
     if (!this.mesh || !this.mat) return;
     const u = this.mat.uniforms;
@@ -163,6 +173,8 @@ export class DigitalCorruptionPrototype implements VisualPrototype {
     u.uLowMid!.value = frame.lowMid;
     u.uAir!.value = frame.air;
     u.uTransient!.value = frame.transient;
+    u.uMaterial!.value = renderParams?.materialIntensity ?? 1.0;
+    u.uGlitch!.value = renderParams?.glitchIntensity ?? 0.6;
     (u.uFamilyTint!.value as THREE.Color).copy(familyTint);
 
     this.mesh.rotation.y += (0.15 + frame.lowMid * 0.7) * dtSec;

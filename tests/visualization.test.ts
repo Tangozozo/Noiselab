@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { computeFeaturesFromArrays } from '../src/audio/feature-extractor.ts';
+import * as THREE from 'three';
+import { computeFeaturesFromFloatArrays } from '../src/audio/feature-extractor.ts';
+import { IndustrialResonancePrototype } from '../src/visualization/prototypes/proto-a-industrial-resonance.ts';
+import { DigitalCorruptionPrototype } from '../src/visualization/prototypes/proto-b-digital-corruption.ts';
+import { SonicMatterPrototype } from '../src/visualization/prototypes/proto-c-sonic-matter.ts';
+import {
+  applyVisualRouting,
+  DEFAULT_VISUAL_ROUTING,
+} from '../src/visualization/three-visualizer.ts';
 
-describe('Phase 7 — AudioFeatureExtractor (computeFeaturesFromArrays)', () => {
+describe('Phase 2 V2 — AudioFeatureExtractor (magnitude linéaire dBFS)', () => {
   const sr = 48000;
-  const fftSize = 1024;
-  const binCount = 512;
+  const fftSize = 2048;
+  const binCount = 1024;
 
-  it('retourne des features nulles et sans NaN lorsque le moteur est arrêté ou silencieux', () => {
+  it('retourne des features nulles et sans NaN lorsque le moteur est arrêté', () => {
     const time = new Float32Array(fftSize);
-    const freq = new Uint8Array(binCount);
-    const f = computeFeaturesFromArrays(time, freq, sr, 0, false, 100);
+    const freqDb = new Float32Array(binCount).fill(-100);
+    const f = computeFeaturesFromFloatArrays(time, freqDb, sr, 0, false, 100);
 
     expect(f.rms).toBe(0);
     expect(f.peak).toBe(0);
@@ -22,20 +30,21 @@ describe('Phase 7 — AudioFeatureExtractor (computeFeaturesFromArrays)', () => 
   it('distingue un spectre sub-bass dominant d’un spectre haute fréquence (air)', () => {
     const time = new Float32Array(fftSize).fill(0.25);
 
-    // Sub-bass dominant (~45–90 Hz -> bins 1..2 at 48kHz/1024 ~ 46.8 Hz/bin)
-    const freqSub = new Uint8Array(binCount);
-    freqSub[1] = 240;
-    freqSub[2] = 200;
-    const fSub = computeFeaturesFromArrays(time, freqSub, sr, 0, true, 100);
+    // Sub-bass dominant (~45–90 Hz -> bins 2..4 at 48kHz/2048 ~ 23.4 Hz/bin)
+    const freqSub = new Float32Array(binCount).fill(-100);
+    freqSub[2] = -2;
+    freqSub[3] = -2;
+    freqSub[4] = -4;
+    const fSub = computeFeaturesFromFloatArrays(time, freqSub, sr, 0, true, 100);
 
     expect(fSub.subBass).toBeGreaterThan(0.5);
-    expect(fSub.air).toBe(0);
+    expect(fSub.air).toBeLessThan(0.02);
     expect(fSub.centroidNorm).toBeLessThan(0.05);
 
-    // High-frequency dominant (~6 kHz -> bin ~128)
-    const freqAir = new Uint8Array(binCount);
-    for (let k = 100; k < 220; k++) freqAir[k] = 220;
-    const fAir = computeFeaturesFromArrays(time, freqAir, sr, 0, true, 100);
+    // High-frequency dominant (~6 kHz -> bins 200..440)
+    const freqAir = new Float32Array(binCount).fill(-100);
+    for (let k = 200; k < 440; k++) freqAir[k] = -6;
+    const fAir = computeFeaturesFromFloatArrays(time, freqAir, sr, 0, true, 100);
 
     expect(fAir.air).toBeGreaterThan(fAir.subBass);
     expect(fAir.centroidNorm).toBeGreaterThan(0.5);
@@ -43,21 +52,16 @@ describe('Phase 7 — AudioFeatureExtractor (computeFeaturesFromArrays)', () => 
 
   it('détecte un transitoire positif lors d’une montée brusque d’énergie', () => {
     const time = new Float32Array(fftSize).fill(0.8);
-    const freq = new Uint8Array(binCount).fill(180);
-    const f = computeFeaturesFromArrays(time, freq, sr, 0.05, true, 200);
+    const freqDb = new Float32Array(binCount).fill(-12);
+    const f = computeFeaturesFromFloatArrays(time, freqDb, sr, 0.05, true, 200);
 
     expect(f.transient).toBeGreaterThan(0.2);
     expect(f.transient).toBeLessThanOrEqual(1);
   });
 });
 
-import * as THREE from 'three';
-import { IndustrialResonancePrototype } from '../src/visualization/prototypes/proto-a-industrial-resonance.ts';
-import { DigitalCorruptionPrototype } from '../src/visualization/prototypes/proto-b-digital-corruption.ts';
-import { SonicMatterPrototype } from '../src/visualization/prototypes/proto-c-sonic-matter.ts';
-
-describe('Phase 7/8 — Prototypes 3D A, B, C (cycle mount / update / dispose)', () => {
-  it('monte, met à jour et libère proprement chaque prototype sans erreur', () => {
+describe('Phase 3 V2 — Prototypes 3D A, B, C (paliers high et ultra)', () => {
+  it('monte, met à jour et libère proprement chaque prototype en high et ultra', () => {
     const protos = [
       new IndustrialResonancePrototype(),
       new DigitalCorruptionPrototype(),
@@ -78,20 +82,17 @@ describe('Phase 7/8 — Prototypes 3D A, B, C (cycle mount / update / dispose)',
       isPlaying: true,
     };
 
-    for (const p of protos) {
-      p.mount(scene, 'high');
-      expect(scene.children.length).toBeGreaterThan(0);
-      p.update(frame, 0.016, 1.5, tint);
-      p.dispose(scene);
-      expect(scene.children.length).toBe(0);
+    for (const tier of ['high', 'ultra'] as const) {
+      for (const p of protos) {
+        p.mount(scene, tier);
+        expect(scene.children.length).toBeGreaterThan(0);
+        p.update(frame, 0.016, 1.5, tint, { materialIntensity: 1.4, glitchIntensity: 0.8 });
+        p.dispose(scene);
+        expect(scene.children.length).toBe(0);
+      }
     }
   });
 });
-
-import {
-  applyVisualRouting,
-  DEFAULT_VISUAL_ROUTING,
-} from '../src/visualization/three-visualizer.ts';
 
 describe('Routage personnalisable Audio -> Zones 3D', () => {
   const sampleFrame = {

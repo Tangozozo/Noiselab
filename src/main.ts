@@ -5,12 +5,17 @@ import {
   type RenderQualityTier,
   type SoundFamilyId,
   type SynthPatch,
+  type WavSampleFormat,
 } from './contracts/index.ts';
 import { AudioEngine } from './audio/audio-engine.ts';
 import { AudioFeatureExtractor } from './audio/feature-extractor.ts';
 import { ProceduralEngine } from './procedural/procedural-engine.ts';
-import { PatchHistory } from './procedural/patch-history.ts';
+import { morphPatches } from './procedural/patch-morph.ts';
+import { PatchController } from './ui/patch-controller.ts';
+import { MidiKeyboardController, type MacroKey } from './ui/midi-keyboard.ts';
 import { AdvancedPanel } from './ui/advanced-panel.ts';
+import { LayoutManager } from './ui/layout-manager.ts';
+import { RotaryKnob } from './ui/rotary-knob.ts';
 import { ScopeCanvas } from './ui/scope-canvas.ts';
 import {
   ThreeVisualizer,
@@ -25,8 +30,16 @@ import {
   serializePreset,
   validatePresetJson,
 } from './presets/preset-manager.ts';
+import {
+  FACTORY_PRESETS,
+  getFactoryPreset,
+  isFactoryPresetName,
+} from './presets/factory-presets.ts';
 import { exportPatchAsync } from './export/export-client.ts';
-import { clamp } from './prototypes/dsp-utils.ts';
+import { LiveAudioRecorder } from './export/live-recorder.ts';
+import { LiveVideoRecorder } from './export/video-recorder.ts';
+import { decodeShareHash, encodeShareHash } from './presets/url-share.ts';
+import { clamp } from './core/dsp-utils.ts';
 
 type UiMode = 'direct' | 'lab';
 const UI_MODE_KEY = 'noiselab.uiMode';
@@ -35,6 +48,7 @@ const btnModeDirect = document.getElementById('btn-mode-direct') as HTMLButtonEl
 const btnModeLab = document.getElementById('btn-mode-lab') as HTMLButtonElement;
 
 const familySelect = document.getElementById('family-select') as HTMLSelectElement;
+const factoryQuickSelect = document.getElementById('factory-quick-select') as HTMLSelectElement;
 const seedInput = document.getElementById('seed-input') as HTMLInputElement;
 const btnNewSeed = document.getElementById('btn-new-seed') as HTMLButtonElement;
 const mutateAmountInput = document.getElementById('mutate-amount') as HTMLInputElement;
@@ -42,31 +56,32 @@ const mutateVal = document.getElementById('mutate-val') as HTMLSpanElement;
 const btnMutate = document.getElementById('btn-mutate') as HTMLButtonElement;
 const btnUndo = document.getElementById('btn-undo') as HTMLButtonElement;
 const btnRedo = document.getElementById('btn-redo') as HTMLButtonElement;
-
-const freqInput = document.getElementById('freq-input') as HTMLInputElement;
-const toneInput = document.getElementById('tone-input') as HTMLInputElement;
-const gritInput = document.getElementById('grit-input') as HTMLInputElement;
-const chaosInput = document.getElementById('chaos-input') as HTMLInputElement;
-const spaceInput = document.getElementById('space-input') as HTMLInputElement;
-const masterInput = document.getElementById('master-input') as HTMLInputElement;
-
-const lblFreq = document.getElementById('lbl-freq') as HTMLSpanElement;
-const lblTone = document.getElementById('lbl-tone') as HTMLSpanElement;
-const lblGrit = document.getElementById('lbl-grit') as HTMLSpanElement;
-const lblChaos = document.getElementById('lbl-chaos') as HTMLSpanElement;
-const lblSpace = document.getElementById('lbl-space') as HTMLSpanElement;
-const lblMaster = document.getElementById('lbl-master') as HTMLSpanElement;
-
-const freqVal = document.getElementById('freq-val') as HTMLSpanElement;
-const toneVal = document.getElementById('tone-val') as HTMLSpanElement;
-const gritVal = document.getElementById('grit-val') as HTMLSpanElement;
-const chaosVal = document.getElementById('chaos-val') as HTMLSpanElement;
-const spaceVal = document.getElementById('space-val') as HTMLSpanElement;
-const masterVal = document.getElementById('master-val') as HTMLSpanElement;
+const btnRandomPreset = document.getElementById('btn-random-preset') as HTMLButtonElement;
+const knobsGrid = document.getElementById('knobs-grid') as HTMLDivElement;
 
 const btnStart = document.getElementById('btn-start') as HTMLButtonElement;
 const btnStop = document.getElementById('btn-stop') as HTMLButtonElement;
+const btnFreeze = document.getElementById('btn-freeze') as HTMLButtonElement;
+const btnKbdPlay = document.getElementById('btn-kbd-play') as HTMLButtonElement;
+const btnMidiConnect = document.getElementById('btn-midi-connect') as HTMLButtonElement;
 const btnExport = document.getElementById('btn-export') as HTMLButtonElement;
+const btnRecWav = document.getElementById('btn-rec-wav') as HTMLButtonElement;
+const btnRecWebm = document.getElementById('btn-rec-webm') as HTMLButtonElement;
+const btnShareUrl = document.getElementById('btn-share-url') as HTMLButtonElement;
+const btnResetLayout = document.getElementById('btn-reset-layout') as HTMLButtonElement;
+const btnMorphA = document.getElementById('btn-morph-a') as HTMLButtonElement;
+const btnMorphB = document.getElementById('btn-morph-b') as HTMLButtonElement;
+const morphSlider = document.getElementById('morph-slider') as HTMLInputElement;
+const morphVal = document.getElementById('morph-val') as HTMLSpanElement;
+
+const layoutManager = new LayoutManager(
+  document.getElementById('cockpit') as HTMLDivElement,
+  document.getElementById('rack-left') as HTMLElement,
+  document.getElementById('rack-right') as HTMLElement,
+  document.getElementById('splitter-left') as HTMLDivElement,
+  document.getElementById('splitter-right') as HTMLDivElement,
+);
+btnResetLayout.addEventListener('click', () => layoutManager.resetLayout());
 const statusPill = document.getElementById('status-pill') as HTMLSpanElement;
 const engineLed = document.getElementById('engine-led') as HTMLSpanElement;
 const rmsMeter = document.getElementById('rms-meter') as HTMLDivElement;
@@ -77,9 +92,16 @@ const visProtoSelect = document.getElementById('vis-proto') as HTMLSelectElement
 const visQualitySelect = document.getElementById('vis-quality') as HTMLSelectElement;
 const visSensInput = document.getElementById('vis-sens') as HTMLInputElement;
 const visDispInput = document.getElementById('vis-disp') as HTMLInputElement;
+const visMatInput = document.getElementById('vis-mat') as HTMLInputElement;
+const visGlitchInput = document.getElementById('vis-glitch') as HTMLInputElement;
+const visAutoOrbitCheck = document.getElementById('vis-auto-orbit') as HTMLInputElement;
 const visSensVal = document.getElementById('vis-sens-val') as HTMLSpanElement;
 const visDispVal = document.getElementById('vis-disp-val') as HTMLSpanElement;
+const visMatVal = document.getElementById('vis-mat-val') as HTMLSpanElement;
+const visGlitchVal = document.getElementById('vis-glitch-val') as HTMLSpanElement;
 const btnVisDrawer = document.getElementById('btn-vis-drawer') as HTMLButtonElement;
+const btnCamMode = document.getElementById('btn-cam-mode') as HTMLButtonElement;
+const btnFocus3d = document.getElementById('btn-focus-3d') as HTMLButtonElement;
 const visDrawer = document.getElementById('vis-drawer') as HTMLDivElement;
 const camPanXInput = document.getElementById('cam-pan-x') as HTMLInputElement;
 const camPanYInput = document.getElementById('cam-pan-y') as HTMLInputElement;
@@ -108,11 +130,13 @@ const presetStatus = document.getElementById('preset-status') as HTMLParagraphEl
 const exportDurationSel = document.getElementById('export-duration') as HTMLSelectElement;
 const exportSrSel = document.getElementById('export-sr') as HTMLSelectElement;
 const exportChSel = document.getElementById('export-ch') as HTMLSelectElement;
+const exportFormatSel = document.getElementById('export-format') as HTMLSelectElement;
 const exportLoopCheck = document.getElementById('export-loop') as HTMLInputElement;
 
 const procedural = new ProceduralEngine();
 const audioEngine = new AudioEngine();
 const featureExtractor = new AudioFeatureExtractor();
+
 const syncFramingSliders = (framing: CameraFraming) => {
   camPanXInput.value = String(framing.panX);
   camPanYInput.value = String(framing.panY);
@@ -137,28 +161,186 @@ for (const fam of procedural.listFamilies()) {
   familySelect.appendChild(opt);
 }
 
+for (const fp of FACTORY_PRESETS) {
+  const opt = document.createElement('option');
+  opt.value = fp.name;
+  opt.textContent = `${fp.name} (${fp.patch.family})`;
+  factoryQuickSelect.appendChild(opt);
+}
+
 let seedCounter = 1;
 let variationCounter = 0;
-let currentPatch: SynthPatch = procedural.generate({
-  family: familySelect.value as SoundFamilyId,
-  seed: seedInput.value.trim() || 'noiselab-01',
+
+const sharedOnLoad = decodeShareHash(window.location.hash);
+if (sharedOnLoad) {
+  familySelect.value = sharedOnLoad.family;
+  seedInput.value = sharedOnLoad.seed;
+}
+
+const initialPatch: SynthPatch = procedural.generate({
+  family: (sharedOnLoad?.family ?? familySelect.value) as SoundFamilyId,
+  seed: sharedOnLoad?.seed ?? (seedInput.value.trim() || 'noiselab-01'),
+  macros: sharedOnLoad?.macros,
 }).patch;
 
-const history = new PatchHistory(currentPatch, 25);
+const patchCtrl = new PatchController(procedural, initialPatch, 25);
+
+const commitHistory = () => {
+  patchCtrl.commitCurrent();
+  updateHistoryButtons();
+};
+
+const knobFreq = new RotaryKnob({
+  id: 'knob-freq',
+  label: 'Hauteur',
+  min: 24,
+  max: 440,
+  step: 1,
+  value: 48,
+  defaultValue: 48,
+  decimals: 0,
+  unit: 'Hz',
+  onInput: () => pushMacroChangesLive(),
+  onCommit: commitHistory,
+});
+const knobTone = new RotaryKnob({
+  id: 'knob-tone',
+  label: 'Couleur',
+  min: 0,
+  max: 1,
+  step: 0.01,
+  value: 0.45,
+  defaultValue: 0.45,
+  decimals: 2,
+  onInput: () => pushMacroChangesLive(),
+  onCommit: commitHistory,
+});
+const knobGrit = new RotaryKnob({
+  id: 'knob-grit',
+  label: 'Grain / Sale',
+  min: 0,
+  max: 1,
+  step: 0.01,
+  value: 0.55,
+  defaultValue: 0.55,
+  decimals: 2,
+  onInput: () => pushMacroChangesLive(),
+  onCommit: commitHistory,
+});
+const knobChaos = new RotaryKnob({
+  id: 'knob-chaos',
+  label: 'Chaos',
+  min: 0,
+  max: 1,
+  step: 0.01,
+  value: 0.45,
+  defaultValue: 0.45,
+  decimals: 2,
+  onInput: () => pushMacroChangesLive(),
+  onCommit: commitHistory,
+});
+const knobSpace = new RotaryKnob({
+  id: 'knob-space',
+  label: 'Espace',
+  min: 0,
+  max: 1,
+  step: 0.01,
+  value: 0.45,
+  defaultValue: 0.45,
+  decimals: 2,
+  onInput: () => pushMacroChangesLive(),
+  onCommit: commitHistory,
+});
+const knobMaster = new RotaryKnob({
+  id: 'knob-master',
+  label: 'Volume',
+  min: 0,
+  max: 1,
+  step: 0.01,
+  value: 0.82,
+  defaultValue: 0.82,
+  decimals: 2,
+  onInput: () => pushMacroChangesLive(),
+  onCommit: commitHistory,
+});
+
+knobsGrid.append(
+  knobFreq.element,
+  knobTone.element,
+  knobGrit.element,
+  knobChaos.element,
+  knobSpace.element,
+  knobMaster.element,
+);
+
+function formatRecTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const mm = String(Math.floor(s / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return `${mm}:${ss}`;
+}
+
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const liveAudioRecorder = new LiveAudioRecorder(300, () => {
+  void stopLiveWavAndDownload();
+});
+const liveVideoRecorder = new LiveVideoRecorder();
+
+audioEngine.setRecordChunkListener((left, right) => {
+  liveAudioRecorder.pushChunk(left, right);
+});
+
+async function stopLiveWavAndDownload(): Promise<void> {
+  if (!liveAudioRecorder.isRecording()) return;
+  audioEngine.setRecording(false);
+  await new Promise((resolve) => setTimeout(resolve, 35));
+  const isLab = document.body.classList.contains('mode-lab');
+  const format: WavSampleFormat = isLab ? (exportFormatSel.value as WavSampleFormat) : 'pcm16';
+  const res = liveAudioRecorder.stop(format);
+  btnRecWav.classList.remove('recording');
+  btnRecWav.textContent = '● REC WAV';
+  if (res.sampleCount > 0) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const suffix = res.format === 'float32' ? '-32f' : '';
+    downloadBlob(
+      new Blob([res.wavBytes.buffer as ArrayBuffer], { type: 'audio/wav' }),
+      `noiselab-live-${stamp}${suffix}.wav`,
+    );
+  }
+}
+
+async function stopLiveWebmAndDownload(): Promise<void> {
+  if (!liveVideoRecorder.isRecording()) return;
+  const res = await liveVideoRecorder.stop();
+  btnRecWebm.classList.remove('recording');
+  btnRecWebm.textContent = '● REC WEBM';
+  if (res.blob.size > 0) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    downloadBlob(res.blob, `noiselab-av-${stamp}.webm`);
+  }
+}
 
 const advancedPanel = new AdvancedPanel(
   advContainer,
-  currentPatch,
+  initialPatch,
   (nextPatch) => {
-    currentPatch = nextPatch;
-    syncMacroSlidersFromPatch(currentPatch);
-    audioEngine.updatePatch(currentPatch);
+    const updated = patchCtrl.applyAdvancedEdit(nextPatch, false);
+    syncMacroKnobsFromPatch(updated);
+    audioEngine.updatePatch(updated);
     if (audioEngine.getState().status !== 'running') {
       updateStatusUI();
     }
   },
   (committedPatch) => {
-    history.push(committedPatch);
+    patchCtrl.applyAdvancedEdit(committedPatch, true);
     updateHistoryButtons();
   },
 );
@@ -174,19 +356,19 @@ function setUiMode(mode: UiMode): void {
   btnModeLab.setAttribute('aria-pressed', String(mode === 'lab'));
 
   if (mode === 'direct') {
-    lblFreq.textContent = 'Hauteur';
-    lblTone.textContent = 'Couleur';
-    lblGrit.textContent = 'Grain / Sale';
-    lblChaos.textContent = 'Chaos';
-    lblSpace.textContent = 'Espace';
-    lblMaster.textContent = 'Volume';
+    knobFreq.setLabel('Hauteur');
+    knobTone.setLabel('Couleur');
+    knobGrit.setLabel('Grain / Sale');
+    knobChaos.setLabel('Chaos');
+    knobSpace.setLabel('Espace');
+    knobMaster.setLabel('Volume');
   } else {
-    lblFreq.textContent = 'Base Freq';
-    lblTone.textContent = 'Tone (Cutoff / Q)';
-    lblGrit.textContent = 'Grit (Sat / Crackle / Bit)';
-    lblChaos.textContent = 'Chaos (Lorenz / S&H / Wow)';
-    lblSpace.textContent = 'Space (Delay / Granulaire)';
-    lblMaster.textContent = 'Master Gain';
+    knobFreq.setLabel('Base Freq');
+    knobTone.setLabel('Tone');
+    knobGrit.setLabel('Grit');
+    knobChaos.setLabel('Chaos');
+    knobSpace.setLabel('Space');
+    knobMaster.setLabel('Master');
   }
 
   try {
@@ -198,56 +380,49 @@ function setUiMode(mode: UiMode): void {
 
 function readMacros(): MacroParams {
   return {
-    baseFreqHz: Number(freqInput.value),
-    tone: Number(toneInput.value),
-    grit: Number(gritInput.value),
-    chaos: Number(chaosInput.value),
-    space: Number(spaceInput.value),
-    masterGain: Number(masterInput.value),
+    baseFreqHz: knobFreq.getValue(),
+    tone: knobTone.getValue(),
+    grit: knobGrit.getValue(),
+    chaos: knobChaos.getValue(),
+    space: knobSpace.getValue(),
+    masterGain: knobMaster.getValue(),
   };
 }
 
-function syncMacroLabels(): void {
-  freqVal.textContent = String(Math.round(Number(freqInput.value)));
-  toneVal.textContent = Number(toneInput.value).toFixed(2);
-  gritVal.textContent = Number(gritInput.value).toFixed(2);
-  chaosVal.textContent = Number(chaosInput.value).toFixed(2);
-  spaceVal.textContent = Number(spaceInput.value).toFixed(2);
-  masterVal.textContent = Number(masterInput.value).toFixed(2);
-}
-
-function syncMacroSlidersFromPatch(patch: SynthPatch): void {
+function syncMacroKnobsFromPatch(patch: SynthPatch): void {
   const isBandFamily =
     patch.family === 'radio-transmission' || patch.family === 'electrical-interference';
   const toneNorm = isBandFamily
     ? (patch.cutoffHz - 220) / 3600
     : (patch.cutoffHz - 90) / 4200;
 
-  freqInput.value = String(Math.round(clamp(patch.baseFreqHz, 24, 440)));
-  toneInput.value = clamp(toneNorm, 0, 1).toFixed(2);
-  gritInput.value = clamp((patch.drive - 1.2) / 11.5, 0, 1).toFixed(2);
-  chaosInput.value = clamp((patch.modDepth - 0.1) / 0.85, 0, 1).toFixed(2);
-  spaceInput.value = clamp((patch.delayMix - 0.1) / 0.65, 0, 1).toFixed(2);
-  masterInput.value = clamp(patch.masterGain, 0, 1).toFixed(2);
-  syncMacroLabels();
+  knobFreq.setValue(Math.round(clamp(patch.baseFreqHz, 24, 440)));
+  knobTone.setValue(clamp(toneNorm, 0, 1));
+  knobGrit.setValue(clamp((patch.drive - 1.2) / 11.5, 0, 1));
+  knobChaos.setValue(clamp((patch.modDepth - 0.1) / 0.85, 0, 1));
+  knobSpace.setValue(clamp((patch.delayMix - 0.1) / 0.65, 0, 1));
+  knobMaster.setValue(clamp(patch.masterGain, 0, 1));
 }
 
 function updateHistoryButtons(): void {
-  btnUndo.disabled = !history.canUndo();
-  btnRedo.disabled = !history.canRedo();
+  btnUndo.disabled = !patchCtrl.canUndo();
+  btnRedo.disabled = !patchCtrl.canRedo();
+}
+
+function syncFreezeButton(frozen: boolean): void {
+  btnFreeze.classList.toggle('freeze-active', frozen);
+  btnFreeze.setAttribute('aria-pressed', String(frozen));
 }
 
 function applyPatchToUIAndEngine(patch: SynthPatch, pushHistory: boolean): void {
-  currentPatch = patch;
-  familySelect.value = patch.family;
-  seedInput.value = patch.seed;
-  visualizer.setFamily(patch.family);
-  syncMacroSlidersFromPatch(patch);
-  advancedPanel.syncFromPatch(patch);
-  audioEngine.updatePatch(patch);
-  if (pushHistory) {
-    history.push(patch);
-  }
+  const active = patchCtrl.setBasePatch(patch, pushHistory);
+  familySelect.value = active.family;
+  seedInput.value = active.seed;
+  visualizer.setFamily(active.family);
+  syncMacroKnobsFromPatch(active);
+  syncFreezeButton(Boolean(active.reverbFreeze));
+  advancedPanel.syncFromPatch(active);
+  audioEngine.updatePatch(active);
   updateHistoryButtons();
   if (audioEngine.getState().status !== 'running') {
     updateStatusUI();
@@ -255,6 +430,7 @@ function applyPatchToUIAndEngine(patch: SynthPatch, pushHistory: boolean): void 
 }
 
 function updateStatusUI(liveRms = 0, livePeak = 0): void {
+  const currentPatch = patchCtrl.getCurrentPatch();
   const state = audioEngine.getState();
   const isRunning = state.status === 'running';
   statusPill.textContent = isRunning ? `RUNNING ${(state.sampleRate / 1000).toFixed(0)} kHz` : state.status.toUpperCase();
@@ -287,12 +463,18 @@ function startMeterLoop(): void {
     visualizer.updateFeatures(frame);
     const visStats = visualizer.getStats();
     const activeProto = visualizer.getActivePrototypeId().toUpperCase();
-    visTelemetry.textContent = `3D [${activeProto} · ${visStats.quality.toUpperCase()}]: ${visStats.fps} FPS (${visStats.frameTimeMs} ms) | ${visStats.drawCalls} calls · ${visStats.triangles} geom | SUB ${frame.subBass.toFixed(2)} · MID ${frame.highMid.toFixed(2)} · AIR ${frame.air.toFixed(2)}`;
+    visTelemetry.textContent = `3D [${activeProto} · ${visStats.quality.toUpperCase()}]: ${visStats.fps} FPS | CPU ${visStats.frameTimeMs}ms | ${visStats.drawCalls} calls · ${visStats.triangles} geom | SUB ${frame.subBass.toFixed(2)} · MID ${frame.highMid.toFixed(2)} · AIR ${frame.air.toFixed(2)}`;
     scopeCanvas.drawFromAnalyser(audioEngine.getAnalyserNode(), isPlaying);
 
     if (isPlaying) {
       rmsMeter.style.width = `${Math.min(100, frame.rms * 220).toFixed(1)}%`;
       updateStatusUI(frame.rms, frame.peak);
+      if (liveAudioRecorder.isRecording()) {
+        btnRecWav.textContent = `■ ${formatRecTime(liveAudioRecorder.getElapsedSec())} WAV`;
+      }
+      if (liveVideoRecorder.isRecording()) {
+        btnRecWebm.textContent = `■ ${formatRecTime(liveVideoRecorder.getElapsedSec())} WEBM`;
+      }
       meterRafId = requestAnimationFrame(tick);
     } else {
       rmsMeter.style.width = '0%';
@@ -308,9 +490,8 @@ function regenerateFromSeed(resetFreqToFamily = false): void {
   if (resetFreqToFamily) {
     const desc = procedural.listFamilies().find((f) => f.id === family);
     if (desc) {
-      freqInput.value = String(desc.defaultBaseFreqHz);
+      knobFreq.setValue(desc.defaultBaseFreqHz);
       macros.baseFreqHz = desc.defaultBaseFreqHz;
-      syncMacroLabels();
     }
   }
   const next = procedural.generate({
@@ -322,43 +503,63 @@ function regenerateFromSeed(resetFreqToFamily = false): void {
 }
 
 function pushMacroChangesLive(): void {
-  syncMacroLabels();
-  currentPatch = procedural.applyMacros(currentPatch, readMacros());
-  advancedPanel.syncFromPatch(currentPatch);
-  audioEngine.updatePatch(currentPatch);
+  const next = patchCtrl.applyMacrosLive(readMacros());
+  advancedPanel.syncFromPatch(next);
+  audioEngine.updatePatch(next);
   if (audioEngine.getState().status !== 'running') {
     updateStatusUI();
   }
 }
 
-function refreshPresetList(selectName?: string): void {
-  const presets = loadSavedPresets();
+function syncPresetDeleteState(): void {
+  const val = presetListSelect.value;
+  btnPresetDel.disabled = !val || val.startsWith('factory:');
+}
+
+function refreshPresetList(selectValue?: string): void {
+  const userPresets = loadSavedPresets();
   presetListSelect.innerHTML = '';
-  if (presets.length === 0) {
+
+  const factoryGroup = document.createElement('optgroup');
+  factoryGroup.label = `FACTORY PRESETS (${FACTORY_PRESETS.length})`;
+  for (const fp of FACTORY_PRESETS) {
     const opt = document.createElement('option');
-    opt.value = '';
-    opt.textContent = '— Aucun preset enregistré —';
-    presetListSelect.appendChild(opt);
-    btnPresetLoad.disabled = true;
-    btnPresetDel.disabled = true;
-    return;
+    opt.value = `factory:${fp.name}`;
+    opt.textContent = `${fp.name} (${fp.patch.family})`;
+    factoryGroup.appendChild(opt);
   }
+  presetListSelect.appendChild(factoryGroup);
+
+  const userGroup = document.createElement('optgroup');
+  userGroup.label = `USER PRESETS (${userPresets.length})`;
+  if (userPresets.length === 0) {
+    const emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.disabled = true;
+    emptyOpt.textContent = '— Aucun preset utilisateur —';
+    userGroup.appendChild(emptyOpt);
+  } else {
+    for (const p of userPresets) {
+      const opt = document.createElement('option');
+      opt.value = `user:${p.name}`;
+      opt.textContent = `${p.name} (${p.patch.family})`;
+      userGroup.appendChild(opt);
+    }
+  }
+  presetListSelect.appendChild(userGroup);
+
   btnPresetLoad.disabled = false;
-  btnPresetDel.disabled = false;
-  for (const p of presets) {
-    const opt = document.createElement('option');
-    opt.value = p.name;
-    opt.textContent = `${p.name} (${p.patch.family})`;
-    presetListSelect.appendChild(opt);
+  if (selectValue) {
+    presetListSelect.value = selectValue;
   }
-  if (selectName) {
-    presetListSelect.value = selectName;
-  }
+  syncPresetDeleteState();
 }
 
 async function togglePlayback(): Promise<void> {
   const st = audioEngine.getState().status;
   if (st === 'running') {
+    await stopLiveWavAndDownload();
+    await stopLiveWebmAndDownload();
     btnStop.disabled = true;
     await audioEngine.stop();
     btnStart.disabled = false;
@@ -366,7 +567,7 @@ async function togglePlayback(): Promise<void> {
   } else {
     btnStart.disabled = true;
     try {
-      await audioEngine.start(currentPatch);
+      await audioEngine.start(patchCtrl.getCurrentPatch());
       btnStop.disabled = false;
       startMeterLoop();
     } catch (err) {
@@ -383,6 +584,108 @@ btnModeLab.addEventListener('click', () => setUiMode('lab'));
 btnStart.addEventListener('click', () => void togglePlayback());
 btnStop.addEventListener('click', () => void togglePlayback());
 
+btnFreeze.addEventListener('click', () => {
+  const current = patchCtrl.getCurrentPatch();
+  const nextFreeze = !current.reverbFreeze;
+  const updated = patchCtrl.applyAdvancedEdit({ ...current, reverbFreeze: nextFreeze }, true);
+  syncFreezeButton(nextFreeze);
+  audioEngine.updatePatch(updated);
+  updateHistoryButtons();
+});
+
+const macroKnobMap: Record<MacroKey, RotaryKnob> = {
+  baseFreqHz: knobFreq,
+  tone: knobTone,
+  grit: knobGrit,
+  chaos: knobChaos,
+  space: knobSpace,
+  masterGain: knobMaster,
+};
+
+const midiKbd = new MidiKeyboardController({
+  onNoteHz: (hz, noteName) => {
+    knobFreq.setValue(Math.round(clamp(hz, 24, 440)));
+    pushMacroChangesLive();
+    presetStatus.textContent = `Note ${noteName} (${hz.toFixed(1)} Hz)`;
+  },
+  onMacroCc: (macro, valueNorm) => {
+    const knob = macroKnobMap[macro];
+    if (macro === 'baseFreqHz') {
+      knob.setValue(Math.round(24 + valueNorm * (440 - 24)));
+    } else {
+      knob.setValue(Number(valueNorm.toFixed(2)));
+    }
+    pushMacroChangesLive();
+  },
+  onStatus: (text) => {
+    presetStatus.textContent = text;
+  },
+});
+
+btnKbdPlay.addEventListener('click', () => {
+  const next = !midiKbd.isKeyboardEnabled();
+  midiKbd.setKeyboardEnabled(next);
+  btnKbdPlay.classList.toggle('accent', next);
+  btnKbdPlay.setAttribute('aria-pressed', String(next));
+  btnKbdPlay.textContent = next ? 'KB ON' : 'KB';
+});
+
+btnMidiConnect.addEventListener('click', async () => {
+  btnMidiConnect.disabled = true;
+  const label = await midiKbd.connectMidi();
+  btnMidiConnect.textContent = label;
+  btnMidiConnect.classList.toggle('accent', label.startsWith('MIDI:') || (label.startsWith('MIDI (') && !label.endsWith('(0)')));
+  btnMidiConnect.disabled = false;
+});
+
+let morphSlotA: SynthPatch = { ...initialPatch };
+let morphSlotB: SynthPatch = procedural.createVariation(
+  initialPatch,
+  0.55,
+  `${initialPatch.seed}~morphB`,
+).patch;
+
+function updateMorphLabel(t: number): void {
+  const pctB = Math.round(t * 100);
+  const pctA = 100 - pctB;
+  morphVal.textContent = pctB === 0 ? 'A 100%' : pctA === 0 ? 'B 100%' : `A${pctA}/B${pctB}`;
+}
+
+btnMorphA.addEventListener('click', () => {
+  morphSlotA = { ...patchCtrl.getCurrentPatch() };
+  btnMorphA.classList.add('accent');
+  if (morphSlotB) morphSlider.disabled = false;
+  presetStatus.textContent = `Slot A capturé (${morphSlotA.family}).`;
+});
+
+btnMorphB.addEventListener('click', () => {
+  morphSlotB = { ...patchCtrl.getCurrentPatch() };
+  btnMorphB.classList.add('accent');
+  morphSlider.disabled = false;
+  presetStatus.textContent = `Slot B capturé (${morphSlotB.family}).`;
+});
+
+morphSlider.addEventListener('input', () => {
+  if (!morphSlotB) return;
+  const t = Number(morphSlider.value) / 100;
+  updateMorphLabel(t);
+  const morphed = morphPatches(morphSlotA, morphSlotB, t);
+  const updated = patchCtrl.applyAdvancedEdit(morphed, false);
+  syncMacroKnobsFromPatch(updated);
+  syncFreezeButton(Boolean(updated.reverbFreeze));
+  advancedPanel.syncFromPatch(updated);
+  audioEngine.updatePatch(updated);
+  if (audioEngine.getState().status !== 'running') {
+    updateStatusUI();
+  }
+});
+
+morphSlider.addEventListener('change', () => {
+  if (!morphSlotB) return;
+  patchCtrl.commitCurrent();
+  updateHistoryButtons();
+});
+
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'Space') return;
   const tag = (e.target as HTMLElement | null)?.tagName;
@@ -396,6 +699,8 @@ btnExport.addEventListener('click', async () => {
   btnExport.disabled = true;
   btnExport.textContent = 'Exporting...';
   try {
+    const currentPatch = patchCtrl.getCurrentPatch();
+    const format: WavSampleFormat = isLab ? (exportFormatSel.value as WavSampleFormat) : 'pcm16';
     const res = await exportPatchAsync({
       patch: currentPatch,
       durationSec: isLab ? Number(exportDurationSel.value) : 5,
@@ -403,23 +708,95 @@ btnExport.addEventListener('click', async () => {
       channels: isLab ? (Number(exportChSel.value) as 1 | 2) : 2,
       loopSeamless: isLab ? exportLoopCheck.checked : true,
       crossfadeMs: 150,
+      format,
     });
 
-    const blob = new Blob([res.wavBytes.buffer as ArrayBuffer], { type: 'audio/wav' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `noiselab-${currentPatch.family}-${currentPatch.seed}-${res.audioHash}.wav`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const suffix = format === 'float32' ? '-32f' : '';
+    downloadBlob(
+      new Blob([res.wavBytes.buffer as ArrayBuffer], { type: 'audio/wav' }),
+      `noiselab-${currentPatch.family}-${currentPatch.seed}-${res.audioHash}${suffix}.wav`,
+    );
   } finally {
     btnExport.disabled = false;
     btnExport.textContent = 'Export WAV';
   }
 });
 
+btnRecWav.addEventListener('click', async () => {
+  if (liveAudioRecorder.isRecording()) {
+    await stopLiveWavAndDownload();
+    return;
+  }
+  if (audioEngine.getState().status !== 'running') {
+    await togglePlayback();
+  }
+  if (audioEngine.getState().status !== 'running') return;
+  liveAudioRecorder.start(audioEngine.getState().sampleRate);
+  audioEngine.setRecording(true);
+  btnRecWav.classList.add('recording');
+  btnRecWav.textContent = '■ 00:00 WAV';
+});
+
+btnRecWebm.addEventListener('click', async () => {
+  if (liveVideoRecorder.isRecording()) {
+    await stopLiveWebmAndDownload();
+    return;
+  }
+  if (audioEngine.getState().status !== 'running') {
+    await togglePlayback();
+  }
+  if (audioEngine.getState().status !== 'running') return;
+  const canvas = visualizer.getCanvas();
+  const audioStream = audioEngine.getAudioStream();
+  if (!canvas || visualizer.getStats().quality === 'off' || !audioStream) {
+    metricsOut.textContent = 'Capture WebM impossible : activez la visualisation 3D (Qualité != Off).';
+    return;
+  }
+  try {
+    liveVideoRecorder.start(canvas, audioStream, 30);
+    btnRecWebm.classList.add('recording');
+    btnRecWebm.textContent = '■ 00:00 WEBM';
+  } catch (err) {
+    metricsOut.textContent = err instanceof Error ? err.message : String(err);
+  }
+});
+
+let shareTimer: number | null = null;
+btnShareUrl.addEventListener('click', async () => {
+  const currentPatch = patchCtrl.getCurrentPatch();
+  const hash = encodeShareHash(currentPatch.family, currentPatch.seed, readMacros());
+  window.history.replaceState(null, '', hash);
+  try {
+    await navigator.clipboard?.writeText(window.location.href);
+  } catch {
+    // ignore clipboard permission denial
+  }
+  btnShareUrl.textContent = 'Copié !';
+  if (shareTimer !== null) window.clearTimeout(shareTimer);
+  shareTimer = window.setTimeout(() => {
+    btnShareUrl.textContent = 'Partager';
+    shareTimer = null;
+  }, 1800);
+});
+
+window.addEventListener('hashchange', () => {
+  const parsed = decodeShareHash(window.location.hash);
+  if (!parsed) return;
+  const next = procedural.generate({
+    family: parsed.family,
+    seed: parsed.seed,
+    macros: parsed.macros,
+  }).patch;
+  applyPatchToUIAndEngine(next, true);
+});
+
 btnPresetSave.addEventListener('click', () => {
+  const currentPatch = patchCtrl.getCurrentPatch();
   const name = (presetNameInput.value.trim() || `${currentPatch.family}-${currentPatch.seed}`).slice(0, 64);
+  if (isFactoryPresetName(name)) {
+    presetStatus.textContent = `"${name}" est un preset d'usine en lecture seule.`;
+    return;
+  }
   const raw = serializePreset(name, readMacros(), currentPatch);
   const check = validatePresetJson(raw);
   if (!check.ok) {
@@ -428,7 +805,7 @@ btnPresetSave.addEventListener('click', () => {
   }
   const saved = savePresetToStorage(check.preset);
   if (saved) {
-    refreshPresetList(check.preset.name);
+    refreshPresetList(`user:${check.preset.name}`);
     presetStatus.textContent = `Preset "${check.preset.name}" sauvegardé.`;
     presetNameInput.value = '';
   } else {
@@ -436,10 +813,22 @@ btnPresetSave.addEventListener('click', () => {
   }
 });
 
+presetListSelect.addEventListener('change', () => syncPresetDeleteState());
+
 btnPresetLoad.addEventListener('click', () => {
   const selected = presetListSelect.value;
   if (!selected) return;
-  const found = loadSavedPresets().find((p) => p.name === selected);
+  if (selected.startsWith('factory:')) {
+    const fName = selected.slice('factory:'.length);
+    const found = getFactoryPreset(fName);
+    if (!found) return;
+    factoryQuickSelect.value = found.name;
+    applyPatchToUIAndEngine(found.patch, true);
+    presetStatus.textContent = `Preset d'usine "${found.name}" chargé.`;
+    return;
+  }
+  const uName = selected.startsWith('user:') ? selected.slice('user:'.length) : selected;
+  const found = loadSavedPresets().find((p) => p.name === uName);
   if (!found) {
     presetStatus.textContent = 'Preset introuvable.';
     return;
@@ -450,13 +839,26 @@ btnPresetLoad.addEventListener('click', () => {
 
 btnPresetDel.addEventListener('click', () => {
   const selected = presetListSelect.value;
-  if (!selected) return;
-  deletePresetFromStorage(selected);
+  if (!selected || selected.startsWith('factory:')) return;
+  const uName = selected.startsWith('user:') ? selected.slice('user:'.length) : selected;
+  deletePresetFromStorage(uName);
   refreshPresetList();
-  presetStatus.textContent = `Preset "${selected}" supprimé.`;
+  presetStatus.textContent = `Preset "${uName}" supprimé.`;
+});
+
+factoryQuickSelect.addEventListener('change', () => {
+  const name = factoryQuickSelect.value;
+  if (!name) return;
+  const found = getFactoryPreset(name);
+  if (!found) return;
+  applyPatchToUIAndEngine(found.patch, true);
+  presetListSelect.value = `factory:${found.name}`;
+  syncPresetDeleteState();
+  presetStatus.textContent = `Preset d'usine "${found.name}" chargé.`;
 });
 
 btnPresetExport.addEventListener('click', () => {
+  const currentPatch = patchCtrl.getCurrentPatch();
   const name = (presetNameInput.value.trim() || `${currentPatch.family}-${currentPatch.seed}`).slice(0, 64);
   const json = serializePreset(name, readMacros(), currentPatch);
   const blob = new Blob([json], { type: 'application/json' });
@@ -484,7 +886,7 @@ presetImportFile.addEventListener('change', async () => {
     return;
   }
   savePresetToStorage(res.preset);
-  refreshPresetList(res.preset.name);
+  refreshPresetList(`user:${res.preset.name}`);
   applyPatchToUIAndEngine(res.preset.patch, true);
   presetStatus.textContent = `Preset "${res.preset.name}" importé et activé.`;
 });
@@ -504,6 +906,7 @@ mutateAmountInput.addEventListener('input', () => {
 
 btnMutate.addEventListener('click', () => {
   variationCounter++;
+  const currentPatch = patchCtrl.getCurrentPatch();
   const amount = Number(mutateAmountInput.value) / 100;
   const varSeed = `${currentPatch.seed.split('~')[0]}~v${variationCounter}`;
   const generated = procedural.createVariation(currentPatch, amount, varSeed);
@@ -511,36 +914,62 @@ btnMutate.addEventListener('click', () => {
 });
 
 btnUndo.addEventListener('click', () => {
-  const prev = history.undo();
+  const prev = patchCtrl.undo();
   if (prev) applyPatchToUIAndEngine(prev, false);
 });
 
 btnRedo.addEventListener('click', () => {
-  const next = history.redo();
+  const next = patchCtrl.redo();
   if (next) applyPatchToUIAndEngine(next, false);
 });
 
-[freqInput, toneInput, gritInput, chaosInput, spaceInput, masterInput].forEach((el) => {
-  el.addEventListener('input', pushMacroChangesLive);
-  el.addEventListener('change', () => {
-    history.push(currentPatch);
-    updateHistoryButtons();
-  });
+btnRandomPreset.addEventListener('click', () => {
+  seedCounter++;
+  const entropySeed = `rnd-${seedCounter}-${Date.now().toString(36).slice(-4)}`;
+  const res = procedural.generateSmartRandom(entropySeed, patchCtrl.getCurrentPatch().family);
+  applyPatchToUIAndEngine(res.patch, true);
+  presetNameInput.value = res.suggestedName;
+  presetStatus.textContent = `Preset aléatoire : ${res.suggestedName}`;
 });
 
 const syncVisualConfig = () => {
   visSensVal.textContent = Number(visSensInput.value).toFixed(1);
   visDispVal.textContent = Number(visDispInput.value).toFixed(1);
+  visMatVal.textContent = Number(visMatInput.value).toFixed(1);
+  visGlitchVal.textContent = Number(visGlitchInput.value).toFixed(1);
   visualizer.setConfig({
     mode: visProtoSelect.value as VisualBehaviorMode,
     sensitivity: Number(visSensInput.value),
     displacement: Number(visDispInput.value),
+    materialIntensity: Number(visMatInput.value),
+    glitchIntensity: Number(visGlitchInput.value),
+    autoOrbit: visAutoOrbitCheck.checked,
   });
 };
 
 visProtoSelect.addEventListener('change', syncVisualConfig);
 visSensInput.addEventListener('input', syncVisualConfig);
 visDispInput.addEventListener('input', syncVisualConfig);
+visMatInput.addEventListener('input', syncVisualConfig);
+visGlitchInput.addEventListener('input', syncVisualConfig);
+visAutoOrbitCheck.addEventListener('change', syncVisualConfig);
+
+let dragMode: 'orbit' | 'pan' = 'orbit';
+btnCamMode.addEventListener('click', () => {
+  dragMode = dragMode === 'orbit' ? 'pan' : 'orbit';
+  visualizer.setPrimaryDragMode(dragMode);
+  visContainer.classList.toggle('pan-mode', dragMode === 'pan');
+  btnCamMode.textContent = dragMode === 'pan' ? 'Souris : Déplacer' : 'Souris : Orbite';
+  btnCamMode.classList.toggle('accent', dragMode === 'pan');
+  btnCamMode.setAttribute('aria-pressed', String(dragMode === 'pan'));
+});
+
+btnFocus3d.addEventListener('click', () => {
+  const active = document.body.classList.toggle('focus-3d');
+  btnFocus3d.classList.toggle('accent', active);
+  btnFocus3d.setAttribute('aria-pressed', String(active));
+});
+
 btnResetCam.addEventListener('click', () => visualizer.resetCamera());
 
 btnVisDrawer.addEventListener('click', () => {
@@ -579,7 +1008,7 @@ const pushRoutingFromSelects = () => {
 visQualitySelect.addEventListener('change', () => {
   visualizer.setQuality(visQualitySelect.value as RenderQualityTier);
   const st = visualizer.getStats();
-  visTelemetry.textContent = `3D (${st.quality.toUpperCase()}): ${st.fps} FPS (${st.frameTimeMs} ms) | SUB 0.00 · MID 0.00 · AIR 0.00`;
+  visTelemetry.textContent = `3D (${st.quality.toUpperCase()}): ${st.fps} FPS | CPU ${st.frameTimeMs}ms | SUB 0.00 · MID 0.00 · AIR 0.00`;
 });
 
 let initialMode: UiMode = 'direct';
@@ -590,7 +1019,10 @@ try {
 }
 
 setUiMode(initialMode);
+if (sharedOnLoad) {
+  syncMacroKnobsFromPatch(initialPatch);
+  visualizer.setFamily(initialPatch.family);
+}
 refreshPresetList();
-syncMacroLabels();
 updateHistoryButtons();
 updateStatusUI();

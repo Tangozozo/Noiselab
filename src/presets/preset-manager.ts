@@ -168,6 +168,10 @@ export function validatePresetJson(rawText: string): PresetValidationResult {
     isFiniteInRange(p.delayTimeMs, 20, 900),
     isFiniteInRange(p.delayFeedback, 0, 0.88),
     isFiniteInRange(p.delayMix, 0, 1),
+    p.reverbMix === undefined || isFiniteInRange(p.reverbMix, 0, 1),
+    p.reverbDecay === undefined || isFiniteInRange(p.reverbDecay, 0.2, 0.98),
+    p.reverbDamp === undefined || isFiniteInRange(p.reverbDamp, 0.05, 0.95),
+    p.reverbFreeze === undefined || typeof p.reverbFreeze === 'boolean',
     isFiniteInRange(p.masterGain, 0, 1),
   ];
 
@@ -175,9 +179,18 @@ export function validatePresetJson(rawText: string): PresetValidationResult {
     return { ok: false, error: 'Un ou plusieurs paramètres DSP sont hors bornes.' };
   }
 
+  const preset = parsed as unknown as PresetSchemaV1;
+  preset.patch = {
+    ...preset.patch,
+    reverbMix: preset.patch.reverbMix ?? 0.25,
+    reverbDecay: preset.patch.reverbDecay ?? 0.65,
+    reverbDamp: preset.patch.reverbDamp ?? 0.45,
+    reverbFreeze: preset.patch.reverbFreeze ?? false,
+  };
+
   return {
     ok: true,
-    preset: parsed as unknown as PresetSchemaV1,
+    preset,
   };
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ProceduralEngine } from '../src/procedural/procedural-engine.ts';
 import { HybridDspEngine } from '../src/synthesis/hybrid-dsp.ts';
-import { analyzeStereoBuffer } from '../src/prototypes/dsp-metrics.ts';
+import { analyzeStereoBuffer } from '../src/core/dsp-metrics.ts';
 import { exportPatchToWav } from '../src/export/wav-exporter.ts';
 
 describe('Phase 9 — QA Stabilité, Stress & Contraintes Extrêmes', () => {

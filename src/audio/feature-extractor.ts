@@ -1,19 +1,26 @@
 import type { AudioFeatureFrame } from '../contracts/index.ts';
-import { clamp } from '../prototypes/dsp-utils.ts';
+import { clamp } from '../core/dsp-utils.ts';
 
 /**
- * Pure feature computation from time-domain & frequency-domain analyser arrays.
+ * Pure feature computation from time-domain float samples and dBFS FFT frequency bins.
+ *
+ * Normalization & Units:
+ * - Each FFT bin (dBFS, clamped to [-100, 0]) is converted to linear magnitude: `10^(db / 20)`.
+ * - Band energies (`subBass`: 20-120 Hz, `lowMid`: 120-500 Hz, `highMid`: 500-3000 Hz, `air`: 3000-14000 Hz)
+ *   compute the mean linear magnitude per band, mapped to [0..1] via `sqrt(meanLin)` for perceptual scaling.
+ * - `centroidNorm` is the linear-magnitude-weighted spectral centroid normalized by 6000 Hz into [0..1].
+ * - `transient` is the positive delta against `prevEnergy` scaled by 4.5 into [0..1].
  * Zero allocations; safe against NaN and empty buffers.
  */
-export function computeFeaturesFromArrays(
+export function computeFeaturesFromFloatArrays(
   timeData: Float32Array,
-  freqData: Uint8Array,
+  freqDb: Float32Array,
   sampleRate: number,
   prevEnergy: number,
   isPlaying: boolean,
   timestampMs: number,
 ): AudioFeatureFrame {
-  if (!isPlaying || timeData.length === 0 || freqData.length === 0) {
+  if (!isPlaying || timeData.length === 0 || freqDb.length === 0) {
     return {
       timestampMs,
       rms: 0,
@@ -41,7 +48,7 @@ export function computeFeaturesFromArrays(
   peak = clamp(peak, 0, 1);
 
   const nyquist = Math.max(1000, sampleRate * 0.5);
-  const binHz = nyquist / freqData.length;
+  const binHz = nyquist / freqDb.length;
 
   let subSum = 0;
   let subCnt = 0;
@@ -54,8 +61,10 @@ export function computeFeaturesFromArrays(
   let weightedFreq = 0;
   let magTotal = 0;
 
-  for (let k = 1; k < freqData.length; k++) {
-    const mag = (freqData[k] ?? 0) / 255;
+  for (let k = 1; k < freqDb.length; k++) {
+    const db = freqDb[k] ?? -100;
+    const safeDb = Number.isFinite(db) ? clamp(db, -100, 0) : -100;
+    const mag = Math.pow(10, safeDb / 20);
     const freq = k * binHz;
 
     weightedFreq += freq * mag;
@@ -76,12 +85,12 @@ export function computeFeaturesFromArrays(
     }
   }
 
-  const subBass = subCnt > 0 ? clamp(subSum / subCnt, 0, 1) : 0;
-  const lowMid = lowCnt > 0 ? clamp(lowSum / lowCnt, 0, 1) : 0;
-  const highMid = highCnt > 0 ? clamp(highSum / highCnt, 0, 1) : 0;
-  const air = airCnt > 0 ? clamp(airSum / airCnt, 0, 1) : 0;
+  const subBass = subCnt > 0 ? clamp(Math.sqrt(subSum / subCnt), 0, 1) : 0;
+  const lowMid = lowCnt > 0 ? clamp(Math.sqrt(lowSum / lowCnt), 0, 1) : 0;
+  const highMid = highCnt > 0 ? clamp(Math.sqrt(highSum / highCnt), 0, 1) : 0;
+  const air = airCnt > 0 ? clamp(Math.sqrt(airSum / airCnt), 0, 1) : 0;
 
-  const centroidHz = magTotal > 1e-5 ? weightedFreq / magTotal : 0;
+  const centroidHz = magTotal > 1e-6 ? weightedFreq / magTotal : 0;
   const centroidNorm = clamp(centroidHz / 6000, 0, 1);
 
   const instantEnergy = rms * 0.65 + (subBass + highMid) * 0.175;
@@ -101,10 +110,10 @@ export function computeFeaturesFromArrays(
   };
 }
 
-/** Pre-allocated real-time audio feature extractor. */
+/** Pre-allocated real-time audio feature extractor using linear magnitude FFT bins. */
 export class AudioFeatureExtractor {
-  private timeData = new Float32Array(1024);
-  private freqData = new Uint8Array(512);
+  private timeData = new Float32Array(2048);
+  private freqDb = new Float32Array(1024);
   private prevEnergy = 0;
 
   extract(
@@ -115,9 +124,9 @@ export class AudioFeatureExtractor {
     const now = performance.now();
     if (!analyser || !isPlaying) {
       this.prevEnergy *= 0.85;
-      return computeFeaturesFromArrays(
+      return computeFeaturesFromFloatArrays(
         this.timeData,
-        this.freqData,
+        this.freqDb,
         sampleRate,
         this.prevEnergy,
         false,
@@ -128,16 +137,16 @@ export class AudioFeatureExtractor {
     if (this.timeData.length !== analyser.fftSize) {
       this.timeData = new Float32Array(analyser.fftSize);
     }
-    if (this.freqData.length !== analyser.frequencyBinCount) {
-      this.freqData = new Uint8Array(analyser.frequencyBinCount);
+    if (this.freqDb.length !== analyser.frequencyBinCount) {
+      this.freqDb = new Float32Array(analyser.frequencyBinCount);
     }
 
     analyser.getFloatTimeDomainData(this.timeData);
-    analyser.getByteFrequencyData(this.freqData);
+    analyser.getFloatFrequencyData(this.freqDb);
 
-    const frame = computeFeaturesFromArrays(
+    const frame = computeFeaturesFromFloatArrays(
       this.timeData,
-      this.freqData,
+      this.freqDb,
       sampleRate,
       this.prevEnergy,
       true,

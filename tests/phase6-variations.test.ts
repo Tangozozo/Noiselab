@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ProceduralEngine } from '../src/procedural/procedural-engine.ts';
 import { PatchHistory } from '../src/procedural/patch-history.ts';
 import { renderPatchOffline } from '../src/synthesis/hybrid-dsp.ts';
-import { analyzeStereoBuffer } from '../src/prototypes/dsp-metrics.ts';
+import { analyzeStereoBuffer } from '../src/core/dsp-metrics.ts';
 
 describe('Phase 6 — PatchHistory (Undo / Redo A/B)', () => {
   const procedural = new ProceduralEngine();
@@ -83,5 +83,34 @@ describe('Phase 6 — Variations contrôlées & bornes DSP', () => {
     expect(clamped.drive).toBeGreaterThanOrEqual(1);
     expect(clamped.delayFeedback).toBeLessThanOrEqual(0.88);
     expect(clamped.masterGain).toBe(0);
+  });
+});
+
+describe('Smart Random Preset (generateSmartRandom)', () => {
+  const procedural = new ProceduralEngine();
+
+  it('est 100% déterministe, évite excludeFamily et génère des noms cohérents', () => {
+    const r1 = procedural.generateSmartRandom('smart-seed-42', 'industrial-machinery');
+    const r2 = procedural.generateSmartRandom('smart-seed-42', 'industrial-machinery');
+
+    expect(r1.patch).toEqual(r2.patch);
+    expect(r1.suggestedName).toBe(r2.suggestedName);
+    expect(r1.patch.family).not.toBe('industrial-machinery');
+    expect(r1.suggestedName.length).toBeGreaterThan(5);
+  });
+
+  it('produit 8 presets variés, stables (0 NaN/Inf) et bornés <= -0.25 dBFS', () => {
+    const hashes = new Set<string>();
+    for (let i = 0; i < 8; i++) {
+      const r = procedural.generateSmartRandom(`rnd-test-${i}`);
+      const buf = renderPatchOffline(r.patch, 0.8, 48000);
+      const m = analyzeStereoBuffer(buf.left, buf.right, 48000);
+      expect(m.nanCount).toBe(0);
+      expect(m.infCount).toBe(0);
+      expect(m.peakDb).toBeLessThanOrEqual(-0.25);
+      expect(m.rmsDb).toBeGreaterThan(-60);
+      hashes.add(m.audioHash);
+    }
+    expect(hashes.size).toBe(8);
   });
 });

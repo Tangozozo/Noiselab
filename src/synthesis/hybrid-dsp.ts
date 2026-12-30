@@ -1,7 +1,7 @@
-import type { SynthPatch } from '../contracts/index.ts';
-import type { StereoBuffer } from '../prototypes/types.ts';
-import { createPRNG, type PRNG } from '../prototypes/prng.ts';
+import type { StereoBuffer, SynthPatch } from '../contracts/index.ts';
+import { createPRNG, type PRNG } from '../core/prng.ts';
 import {
+  DcBlocker,
   OnePoleLP,
   PinkNoiseFilter,
   StateVariableFilter,
@@ -10,12 +10,13 @@ import {
   clamp,
   sanitizeSample,
   softLimit,
-} from '../prototypes/dsp-utils.ts';
+} from '../core/dsp-utils.ts';
 import {
   LfoModulator,
   LorenzModulator,
   SampleAndHoldModulator,
 } from '../modulation/modulators.ts';
+import { DarkFdnReverb } from './dark-reverb.ts';
 
 interface GrainSlot {
   active: boolean;
@@ -47,9 +48,20 @@ function polyBlep(t: number, dt: number): number {
   return 0;
 }
 
+function readCircularLinear(buf: Float32Array, readPos: number): number {
+  const len = buf.length;
+  const wrapped = ((readPos % len) + len) % len;
+  const idx0 = Math.floor(wrapped);
+  const idx1 = (idx0 + 1) % len;
+  const frac = wrapped - idx0;
+  const s0 = buf[idx0] ?? 0;
+  const s1 = buf[idx1] ?? 0;
+  return s0 + frac * (s1 - s0);
+}
+
 /**
  * Zero-allocation real-time hybrid DSP engine shared between AudioWorklet and offline export.
- * All continuous parameters are smoothed per sample to prevent clicks during live control.
+ * Features ZDF SVF, stereo DC blocking, fractional delay interpolation, and allocation-free reseed().
  */
 export class HybridDspEngine {
   private readonly sampleRate: number;
@@ -57,25 +69,28 @@ export class HybridDspEngine {
   private targetPatch: SynthPatch;
 
   // Smoothed continuous parameters
-  private sBaseFreq: number;
-  private sCutoff: number;
-  private sQ: number;
-  private sDrive: number;
-  private sAsym: number;
-  private sBitGrit: number;
-  private sMasterGain: number;
-  private sSubMix: number;
-  private sNoiseWhite: number;
-  private sNoisePink: number;
-  private sNoiseBrown: number;
-  private sHumMix: number;
-  private sResMix: number;
-  private sFmMix: number;
-  private sRingMix: number;
-  private sGrainMix: number;
-  private sDelayMix: number;
-  private sDelayFeedback: number;
-  private sDelaySamples: number;
+  private sBaseFreq = 55;
+  private sCutoff = 900;
+  private sQ = 3.2;
+  private sDrive = 4.0;
+  private sAsym = 0.15;
+  private sBitGrit = 0.08;
+  private sMasterGain = 0.82;
+  private sSubMix = 0.35;
+  private sNoiseWhite = 0.1;
+  private sNoisePink = 0.35;
+  private sNoiseBrown = 0.45;
+  private sHumMix = 0.1;
+  private sResMix = 0.4;
+  private sFmMix = 0.25;
+  private sRingMix = 0.1;
+  private sGrainMix = 0;
+  private sDelayMix = 0.35;
+  private sDelayFeedback = 0.45;
+  private sDelaySamples = 12000;
+  private sReverbMix = 0;
+  private sReverbDecay = 0.72;
+  private sReverbDamp = 0.55;
 
   private active = false;
   private activeEnv = 0;
@@ -118,9 +133,11 @@ export class HybridDspEngine {
   private readonly grains: GrainSlot[];
   private grainSpawnTimer = 0;
 
-  // Filters & Bit-grit
+  // Filters, DC Blockers & Bit-grit
   private readonly svfL = new StateVariableFilter();
   private readonly svfR = new StateVariableFilter();
+  private readonly dcL = new DcBlocker(0.995);
+  private readonly dcR = new DcBlocker(0.995);
   private holdCounter = 0;
   private heldL = 0;
   private heldR = 0;
@@ -129,63 +146,29 @@ export class HybridDspEngine {
   private readonly delayBufL: Float32Array;
   private readonly delayBufR: Float32Array;
   private delayWriteIdx = 0;
+  private readonly reverb: DarkFdnReverb;
 
   constructor(sampleRate: number, initialPatch: SynthPatch) {
     this.sampleRate = clamp(sampleRate, 8000, 192000);
     this.targetPatch = { ...initialPatch };
     this.rng = createPRNG(`${initialPatch.engineVersion}:${initialPatch.family}:${initialPatch.seed}`);
 
-    // ~20ms parameter smoothing, ~25ms start/stop envelope, ~2ms S&H anti-click smoothing
     this.smoothCoeff = 1 - Math.exp(-1 / (0.02 * this.sampleRate));
     this.envCoeff = 1 - Math.exp(-1 / (0.025 * this.sampleRate));
     this.modSmoothCoeff = 1 - Math.exp(-1 / (0.002 * this.sampleRate));
-
-    // Initialize smoothed values directly to avoid startup sweep
-    this.sBaseFreq = clamp(initialPatch.baseFreqHz, 20, 1600);
-    this.sCutoff = clamp(initialPatch.cutoffHz, 25, this.sampleRate * 0.42);
-    this.sQ = clamp(initialPatch.resonanceQ, 0.5, 16);
-    this.sDrive = clamp(initialPatch.drive, 1, 18);
-    this.sAsym = clamp(initialPatch.asymmetry, 0, 0.4);
-    this.sBitGrit = clamp(initialPatch.bitGrit, 0, 1);
-    this.sMasterGain = clamp(initialPatch.masterGain, 0, 1);
-    this.sSubMix = clamp(initialPatch.subMix, 0, 1);
-    this.sNoiseWhite = clamp(initialPatch.noiseWhiteMix, 0, 1);
-    this.sNoisePink = clamp(initialPatch.noisePinkMix, 0, 1);
-    this.sNoiseBrown = clamp(initialPatch.noiseBrownMix, 0, 1);
-    this.sHumMix = clamp(initialPatch.humMix, 0, 1);
-    this.sResMix = clamp(initialPatch.resonatorMix, 0, 1);
-    this.sFmMix = clamp(initialPatch.fmMix, 0, 1);
-    this.sRingMix = clamp(initialPatch.ringMix, 0, 1);
-    this.sGrainMix = clamp(initialPatch.grainMix, 0, 1);
-    this.sDelayMix = clamp(initialPatch.delayMix, 0, 1);
-    this.sDelayFeedback = clamp(initialPatch.delayFeedback, 0, 0.88);
-    this.sDelaySamples = clamp((initialPatch.delayTimeMs / 1000) * this.sampleRate, 64, this.sampleRate - 2);
 
     this.lorenz = new LorenzModulator(this.rng);
     this.sh = new SampleAndHoldModulator(this.rng);
     this.lfo = new LfoModulator(this.rng);
 
-    const maxResLen = Math.ceil(this.sampleRate / 18);
+    const maxResLen = Math.ceil(this.sampleRate / 18) + 4;
     this.resLines = [0, 1, 2].map(() => ({
       buf: new Float32Array(maxResLen),
       idx: 0,
       lp: new OnePoleLP(),
     }));
 
-    // Pre-generate 1s harmonic/noisy wavetable for granular cloud
-    const grainLen = Math.floor(this.sampleRate);
-    this.grainBuf = new Float32Array(grainLen);
-    const h1 = this.rng.range(1.4, 2.7);
-    const h2 = this.rng.range(3.1, 5.9);
-    for (let n = 0; n < grainLen; n++) {
-      const t = n / this.sampleRate;
-      const tone =
-        Math.sin(TWO_PI * 55 * t) * 0.5 +
-        Math.sin(TWO_PI * 55 * h1 * t) * 0.3 +
-        Math.sin(TWO_PI * 55 * h2 * t) * 0.2;
-      this.grainBuf[n] = Math.tanh(tone * 1.8) * 0.7 + this.rng.bipolar() * 0.15;
-    }
-
+    this.grainBuf = new Float32Array(Math.floor(this.sampleRate));
     this.grains = Array.from({ length: 4 }, () => ({
       active: false,
       pos: 0,
@@ -198,6 +181,105 @@ export class HybridDspEngine {
     const maxDelay = Math.floor(this.sampleRate);
     this.delayBufL = new Float32Array(maxDelay);
     this.delayBufR = new Float32Array(maxDelay);
+    this.reverb = new DarkFdnReverb(this.sampleRate);
+
+    this.reseed(initialPatch);
+  }
+
+  private snapSmoothedTargets(patch: SynthPatch): void {
+    this.sBaseFreq = clamp(patch.baseFreqHz, 20, 1600);
+    this.sCutoff = clamp(patch.cutoffHz, 25, this.sampleRate * 0.45);
+    this.sQ = clamp(patch.resonanceQ, 0.5, 16);
+    this.sDrive = clamp(patch.drive, 1, 18);
+    this.sAsym = clamp(patch.asymmetry, 0, 0.4);
+    this.sBitGrit = clamp(patch.bitGrit, 0, 1);
+    this.sMasterGain = clamp(patch.masterGain, 0, 1);
+    this.sSubMix = clamp(patch.subMix, 0, 1);
+    this.sNoiseWhite = clamp(patch.noiseWhiteMix, 0, 1);
+    this.sNoisePink = clamp(patch.noisePinkMix, 0, 1);
+    this.sNoiseBrown = clamp(patch.noiseBrownMix, 0, 1);
+    this.sHumMix = clamp(patch.humMix, 0, 1);
+    this.sResMix = clamp(patch.resonatorMix, 0, 1);
+    this.sFmMix = clamp(patch.fmMix, 0, 1);
+    this.sRingMix = clamp(patch.ringMix, 0, 1);
+    this.sGrainMix = clamp(patch.grainMix, 0, 1);
+    this.sDelayMix = clamp(patch.delayMix, 0, 1);
+    this.sDelayFeedback = clamp(patch.delayFeedback, 0, 0.88);
+    this.sDelaySamples = clamp((patch.delayTimeMs / 1000) * this.sampleRate, 64, this.delayBufL.length - 2);
+    this.sReverbMix = clamp(patch.reverbMix ?? 0, 0, 1);
+    this.sReverbDecay = clamp(patch.reverbDecay ?? 0.72, 0.2, 0.98);
+    this.sReverbDamp = clamp(patch.reverbDamp ?? 0.55, 0.05, 0.95);
+  }
+
+  /**
+   * Zero-allocation deterministic reseed when seed or family changes.
+   * Resets PRNG, modulators, filters, delay buffers and regenerates grainBuf in-place.
+   */
+  reseed(patch: SynthPatch): void {
+    this.targetPatch = { ...patch };
+    this.rng.reset(`${patch.engineVersion}:${patch.family}:${patch.seed}`);
+    this.lorenz.reset(this.rng);
+    this.sh.reset();
+    this.lfo.reset(this.rng);
+
+    this.sModA = 0;
+    this.sModB = 0;
+    this.wowPhase = 0;
+    this.subPhase1 = 0;
+    this.subPhase2 = 0;
+    this.humPhase = 0;
+    this.pinkL.reset();
+    this.pinkR.reset();
+    this.brownState = 0;
+    this.nextStrikeSample = 0;
+    this.sampleCounter = 0;
+    this.strikeEnv = 0;
+    this.fmCarPhase = 0;
+    this.fmModPhase = 0;
+    this.fmPrevMod = 0;
+    this.ringPhase = 0;
+    this.grainSpawnTimer = 0;
+    this.svfL.reset();
+    this.svfR.reset();
+    this.dcL.reset();
+    this.dcR.reset();
+    this.holdCounter = 0;
+    this.heldL = 0;
+    this.heldR = 0;
+    this.delayWriteIdx = 0;
+    this.delayBufL.fill(0);
+    this.delayBufR.fill(0);
+    this.reverb.reset();
+
+    for (let r = 0; r < this.resLines.length; r++) {
+      const line = this.resLines[r]!;
+      line.buf.fill(0);
+      line.idx = 0;
+      line.lp.reset();
+    }
+
+    for (let g = 0; g < this.grains.length; g++) {
+      this.grains[g]!.active = false;
+    }
+
+    // Regenerate 1s granular wavetable in-place around patch fundamental
+    const grainLen = this.grainBuf.length;
+    const fund = clamp(patch.baseFreqHz, 20, 440);
+    const h1 = this.rng.range(1.4, 2.7);
+    const h2 = this.rng.range(3.1, 5.9);
+    for (let n = 0; n < grainLen; n++) {
+      const t = n / this.sampleRate;
+      const tone =
+        Math.sin(TWO_PI * fund * t) * 0.5 +
+        Math.sin(TWO_PI * fund * h1 * t) * 0.3 +
+        Math.sin(TWO_PI * fund * h2 * t) * 0.2;
+      this.grainBuf[n] = Math.tanh(tone * 1.8) * 0.7 + this.rng.bipolar() * 0.15;
+    }
+
+    if (!this.active) {
+      this.activeEnv = 0;
+      this.snapSmoothedTargets(patch);
+    }
   }
 
   setActive(active: boolean): void {
@@ -205,7 +287,13 @@ export class HybridDspEngine {
   }
 
   setTargetPatch(patch: SynthPatch): void {
-    this.targetPatch = { ...patch };
+    const identityChanged =
+      patch.seed !== this.targetPatch.seed || patch.family !== this.targetPatch.family;
+    if (identityChanged) {
+      this.reseed(patch);
+    } else {
+      this.targetPatch = { ...patch };
+    }
   }
 
   /** Renders a stereo block in-place with zero allocations. */
@@ -217,7 +305,7 @@ export class HybridDspEngine {
     const targetEnv = this.active ? 1 : 0;
 
     const tBaseFreq = clamp(p.baseFreqHz, 20, 1600);
-    const tCutoff = clamp(p.cutoffHz, 25, sr * 0.42);
+    const tCutoff = clamp(p.cutoffHz, 25, sr * 0.45);
     const tQ = clamp(p.resonanceQ, 0.5, 16);
     const tDrive = clamp(p.drive, 1, 18);
     const tAsym = clamp(p.asymmetry, 0, 0.4);
@@ -235,6 +323,10 @@ export class HybridDspEngine {
     const tDelayMix = clamp(p.delayMix, 0, 1);
     const tDelayFb = clamp(p.delayFeedback, 0, 0.88);
     const tDelaySamples = clamp((p.delayTimeMs / 1000) * sr, 64, this.delayBufL.length - 2);
+    const tReverbMix = clamp(p.reverbMix ?? 0, 0, 1);
+    const tReverbDecay = clamp(p.reverbDecay ?? 0.72, 0.2, 0.98);
+    const tReverbDamp = clamp(p.reverbDamp ?? 0.55, 0.05, 0.95);
+    const tReverbFreeze = Boolean(p.reverbFreeze);
 
     const modDepth = clamp(p.modDepth, 0, 1);
     const modRate = clamp(p.modRate, 0.05, 15);
@@ -252,7 +344,6 @@ export class HybridDspEngine {
     const grainBufLen = this.grainBuf.length;
 
     for (let i = 0; i < outL.length; i++) {
-      // Smooth continuous targets
       this.activeEnv += (targetEnv - this.activeEnv) * ec;
       if (this.activeEnv < 1e-5 && !this.active) {
         outL[i] = 0;
@@ -279,6 +370,9 @@ export class HybridDspEngine {
       this.sDelayMix += (tDelayMix - this.sDelayMix) * sc;
       this.sDelayFeedback += (tDelayFb - this.sDelayFeedback) * sc;
       this.sDelaySamples += (tDelaySamples - this.sDelaySamples) * sc;
+      this.sReverbMix += (tReverbMix - this.sReverbMix) * sc;
+      this.sReverbDecay += (tReverbDecay - this.sReverbDecay) * sc;
+      this.sReverbDamp += (tReverbDamp - this.sReverbDamp) * sc;
 
       // 1. Modulation
       let rawModA = 0;
@@ -353,7 +447,7 @@ export class HybridDspEngine {
         hum +
         crackle;
 
-      // 4. Mechanical strikes + Karplus-Strong metallic resonators
+      // 4. Mechanical strikes + Karplus-Strong metallic resonators (fractional linear interpolation)
       if (strikeRate > 0.01 && this.sampleCounter >= this.nextStrikeSample) {
         this.strikeEnv = strikeInt * this.rng.range(0.5, 1.0);
         const gapSec = (1 / strikeRate) * this.rng.range(0.45, 1.55);
@@ -370,12 +464,11 @@ export class HybridDspEngine {
         for (let r = 0; r < 3; r++) {
           const line = this.resLines[r]!;
           const ratio = p.resonatorRatios[r] ?? 1;
-          const targetLen = clamp(Math.round(sr / (effFreq * ratio)), 16, line.buf.length - 1);
-          const readIdx = line.idx % targetLen;
-          const delayed = line.buf[readIdx] ?? 0;
+          const delaySamp = clamp(sr / (effFreq * ratio), 16, line.buf.length - 2);
+          const delayed = readCircularLinear(line.buf, line.idx - delaySamp);
           const filtered = line.lp.process(delayed, resDamp) * resDecay;
-          line.buf[readIdx] = clamp(filtered + exciter * (r === 0 ? 0.8 : 0.45), -1.5, 1.5);
-          line.idx = (readIdx + 1) % targetLen;
+          line.buf[line.idx] = clamp(filtered + exciter * (r === 0 ? 0.8 : 0.45), -1.5, 1.5);
+          line.idx = (line.idx + 1) % line.buf.length;
           if (r % 2 === 0) resL += delayed;
           else resR += delayed;
         }
@@ -440,16 +533,15 @@ export class HybridDspEngine {
         grainR *= this.sGrainMix * 0.55;
       }
 
-      // Sum dry sources with headroom scaling
       const sumL = (subL + noiseL + resL + fmOut + grainL) * 0.55;
       const sumR = (subR + noiseR + resR + fmOut + grainR) * 0.55;
 
-      // 7. SVF 2x oversampled filter
-      const modCutoff = clamp(this.sCutoff * (1 + modB * modDepth * 0.65), 25, sr * 0.4);
+      // 7. ZDF SVF filter
+      const modCutoff = clamp(this.sCutoff * (1 + modB * modDepth * 0.65), 25, sr * 0.44);
       const fL = this.svfL.process(sumL, modCutoff, this.sQ, sr, p.filterMode);
       const fR = this.svfR.process(sumR, modCutoff * 1.05, this.sQ, sr, p.filterMode);
 
-      // 8. Bit-grit (sample-rate reduction) + Asymmetric Saturation
+      // 8. Bit-grit (sample-rate reduction) + Asymmetric Saturation + DC Blocker
       const holdStep = 1 + Math.floor(this.sBitGrit * 10);
       if (this.holdCounter === 0) {
         this.heldL = fL;
@@ -460,21 +552,28 @@ export class HybridDspEngine {
       const gritL = fL * (1 - this.sBitGrit * 0.65) + this.heldL * (this.sBitGrit * 0.65);
       const gritR = fR * (1 - this.sBitGrit * 0.65) + this.heldR * (this.sBitGrit * 0.65);
 
-      const satL = asymmetricSaturate(gritL * 0.6, this.sDrive, this.sAsym);
-      const satR = asymmetricSaturate(gritR * 0.6, this.sDrive, this.sAsym);
+      const satL = this.dcL.process(asymmetricSaturate(gritL * 0.6, this.sDrive, this.sAsym));
+      const satR = this.dcR.process(asymmetricSaturate(gritR * 0.6, this.sDrive, this.sAsym));
 
-      // 9. Stereo feedback delay (ping-pong cross-bleed)
+      // 9. Stereo feedback delay (fractional linear interpolation)
       const dLen = this.delayBufL.length;
-      const readIdx = (this.delayWriteIdx - Math.floor(this.sDelaySamples) + dLen) % dLen;
-      const delL = this.delayBufL[readIdx] ?? 0;
-      const delR = this.delayBufR[readIdx] ?? 0;
+      const readPos = this.delayWriteIdx - this.sDelaySamples;
+      const delL = readCircularLinear(this.delayBufL, readPos);
+      const delR = readCircularLinear(this.delayBufR, readPos);
 
       this.delayBufL[this.delayWriteIdx] = clamp(satL + delR * this.sDelayFeedback * 0.92, -1.5, 1.5);
       this.delayBufR[this.delayWriteIdx] = clamp(satR + delL * this.sDelayFeedback * 0.92, -1.5, 1.5);
       this.delayWriteIdx = (this.delayWriteIdx + 1) % dLen;
 
-      const wetL = satL * (1 - this.sDelayMix * 0.45) + delL * this.sDelayMix;
-      const wetR = satR * (1 - this.sDelayMix * 0.45) + delR * this.sDelayMix;
+      let wetL = satL * (1 - this.sDelayMix * 0.45) + delL * this.sDelayMix;
+      let wetR = satR * (1 - this.sDelayMix * 0.45) + delR * this.sDelayMix;
+
+      // 9b. Dark 4-line FDN Reverb + Freeze
+      if (this.sReverbMix > 0.001 || tReverbFreeze) {
+        this.reverb.processSample(wetL, wetR, this.sReverbDecay, this.sReverbDamp, tReverbFreeze);
+        wetL = wetL * (1 - this.sReverbMix * 0.45) + this.reverb.outL * this.sReverbMix;
+        wetR = wetR * (1 - this.sReverbMix * 0.45) + this.reverb.outR * this.sReverbMix;
+      }
 
       // 10. Safety ceiling (-0.3 dBFS) + anti-NaN/Inf
       outL[i] = softLimit(sanitizeSample(wetL * this.sMasterGain * this.activeEnv));
