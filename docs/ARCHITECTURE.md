@@ -6,9 +6,7 @@
 
 # NoiseLab — Architecture Logicielle (`V2.3`)
 
-NoiseLab est une application Web Audio / WebGL **100 % client-side** (TypeScript strict + Vite) conçue selon une **architecture acyclique par couches** : `src/contracts/` n'importe aucun module d'implémentation, et les moteurs DSP/procéduraux ne dépendent jamais de l'interface (`src/ui/`, `src/main.ts`).
-
----
+NoiseLab est une application Web Audio / WebGL 100 % client-side (TypeScript strict + Vite) organisée en couches acycliques : `src/contracts/` n'importe aucun module d'implémentation, et les moteurs DSP/procéduraux ne dépendent jamais de l'interface (`src/ui/`, `src/main.ts`).
 
 ## 1. Graphe de dépendances acyclique
 
@@ -47,8 +45,6 @@ flowchart TD
   UI --> MAIN
 ```
 
----
-
 ## 2. Flux d'exécution temps réel & hors-ligne
 
 ```mermaid
@@ -73,8 +69,6 @@ sequenceDiagram
   Worker-->>User: Transferable ArrayBuffer (zéro blocage UI)
 ```
 
----
-
 ## 3. Responsabilités des modules
 
 | Module | Rôle principal | Contraintes clés |
@@ -90,9 +84,7 @@ sequenceDiagram
 | `src/visualization/` | `ThreeVisualizer` + `proto-a`, `proto-b`, `proto-c` + `applyVisualRouting()` | `<= 6` draw calls, rétrogradation adaptative FPS |
 | `src/ui/` | `PatchController` (`basePatch` immuable + `PatchHistory`), `RotaryKnob`, `AdvancedPanel`, `ScopeCanvas`, `LayoutManager`, `MidiKeyboardController` | Accessibilité ARIA/clavier, zéro dépendance framework |
 
----
-
 ## 4. Règles temps réel & Build
 
-- **Worklet & Worker sous sous-chemin (`base: './'`)** : `vite.config.ts` utilise `worker: { format: 'es' }` et `?worker&url` / `?worker` afin que le déploiement GitHub Pages fonctionne sans configuration serveur.
-- **Priorité audio absolue** : le thread `AudioWorklet` est totalement indépendant de `ThreeVisualizer` ; une baisse de FPS graphique n'affecte jamais la synthèse audio.
+- Worklet et Worker sous sous-chemin (`base: './'`) : `vite.config.ts` utilise `worker: { format: 'es' }` et `?worker&url` / `?worker` afin que le déploiement GitHub Pages fonctionne sans configuration serveur.
+- Priorité audio : le thread `AudioWorklet` est indépendant de `ThreeVisualizer` ; une baisse de FPS graphique n'affecte pas la synthèse audio.

@@ -138,6 +138,21 @@ export class LayoutManager {
     for (const mod of this.getModuleElements()) {
       mod.draggable = true;
 
+      const handle = mod.querySelector<HTMLElement>('.drag-handle');
+      handle?.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        const parentRack = mod.parentElement;
+        if (!parentRack) return;
+        e.preventDefault();
+        if (e.key === 'ArrowUp' && mod.previousElementSibling) {
+          parentRack.insertBefore(mod, mod.previousElementSibling);
+        } else if (e.key === 'ArrowDown' && mod.nextElementSibling) {
+          parentRack.insertBefore(mod.nextElementSibling, mod);
+        }
+        handle.focus();
+        this.saveLayout();
+      });
+
       mod.addEventListener('pointerdown', (e) => {
         const target = e.target as HTMLElement | null;
         this.allowDragFromHandle = Boolean(target?.closest('.drag-handle'));

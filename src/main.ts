@@ -46,6 +46,7 @@ const btnResetLayout = document.getElementById('btn-reset-layout') as HTMLButton
 const statusPill = document.getElementById('status-pill') as HTMLSpanElement;
 const engineLed = document.getElementById('engine-led') as HTMLSpanElement;
 const rmsMeter = document.getElementById('rms-meter') as HTMLDivElement;
+const peakHoldEl = document.getElementById('peak-hold') as HTMLDivElement;
 const metricsOut = document.getElementById('metrics-out') as HTMLPreElement;
 const advContainer = document.getElementById('advanced-container') as HTMLDivElement;
 const granularContainer = document.getElementById('granular-container') as HTMLDivElement;
@@ -67,7 +68,8 @@ const featureExtractor = new AudioFeatureExtractor();
 for (const fam of procedural.listFamilies()) {
   const opt = document.createElement('option');
   opt.value = fam.id;
-  opt.textContent = `${fam.label} — ${fam.shortDescription}`;
+  opt.textContent = fam.label;
+  opt.title = fam.shortDescription;
   familySelect.appendChild(opt);
 }
 
@@ -246,9 +248,15 @@ const midiKbd = new MidiKeyboardController({
     pushMacroChangesLive();
   },
   onStatus: (text) => presetsPanel.setStatus(text),
+  onOctaveChange: (oct) => {
+    if (midiKbd.isKeyboardEnabled()) {
+      btnKbdPlay.textContent = `KB ON (${oct >= 0 ? `+${oct}` : oct})`;
+    }
+  },
 });
 
 let meterRafId: number | null = null;
+let peakHold = 0;
 
 function setUiMode(mode: UiMode): void {
   document.body.classList.toggle('mode-direct', mode === 'direct');
@@ -348,11 +356,18 @@ function startMeterLoop(): void {
 
     if (isPlaying) {
       rmsMeter.style.width = `${Math.min(100, frame.rms * 220).toFixed(1)}%`;
+      peakHold = Math.max(frame.peak, peakHold * 0.96);
+      const peakPct = Math.min(99, peakHold * 100);
+      peakHoldEl.style.left = `${peakPct.toFixed(1)}%`;
+      peakHoldEl.classList.toggle('clip', peakHold >= 0.96);
       updateStatusUI(frame.rms, frame.peak);
       captureController.updateTimers();
       meterRafId = requestAnimationFrame(tick);
     } else {
       rmsMeter.style.width = '0%';
+      peakHold = 0;
+      peakHoldEl.style.left = '0%';
+      peakHoldEl.classList.remove('clip');
       meterRafId = null;
     }
   };
@@ -386,6 +401,7 @@ async function togglePlayback(): Promise<void> {
     sequencerDrawer.stop();
     await captureController.stopAllRecordings();
     btnStop.disabled = true;
+    btnStop.classList.remove('accent');
     await audioEngine.stop();
     btnStart.disabled = false;
     updateStatusUI();
@@ -394,6 +410,7 @@ async function togglePlayback(): Promise<void> {
     try {
       await audioEngine.start(patchCtrl.getCurrentPatch());
       btnStop.disabled = false;
+      btnStop.classList.add('accent');
       startMeterLoop();
     } catch (err) {
       btnStart.disabled = false;
@@ -430,7 +447,8 @@ btnKbdPlay.addEventListener('click', () => {
   midiKbd.setKeyboardEnabled(next);
   btnKbdPlay.classList.toggle('accent', next);
   btnKbdPlay.setAttribute('aria-pressed', String(next));
-  btnKbdPlay.textContent = next ? 'KB ON' : 'KB';
+  const oct = midiKbd.getOctaveOffset();
+  btnKbdPlay.textContent = next ? `KB ON (${oct >= 0 ? `+${oct}` : oct})` : 'KB';
 });
 
 btnMidiConnect.addEventListener('click', async () => {

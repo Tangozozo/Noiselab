@@ -96,6 +96,7 @@ export interface MidiKeyboardCallbacks {
   onNoteHz: (hz: number, noteName: string) => void;
   onMacroCc: (macro: MacroKey, valueNorm: number) => void;
   onStatus?: (text: string) => void;
+  onOctaveChange?: (octaveOffset: number) => void;
 }
 
 export class MidiKeyboardController {
@@ -115,11 +116,13 @@ export class MidiKeyboardController {
 
       if (e.code === 'BracketLeft') {
         this.octaveOffset = Math.max(-1, this.octaveOffset - 1);
+        this.callbacks.onOctaveChange?.(this.octaveOffset);
         this.callbacks.onStatus?.(`Octave ${this.octaveOffset >= 0 ? `+${this.octaveOffset}` : this.octaveOffset}`);
         return;
       }
       if (e.code === 'BracketRight') {
         this.octaveOffset = Math.min(2, this.octaveOffset + 1);
+        this.callbacks.onOctaveChange?.(this.octaveOffset);
         this.callbacks.onStatus?.(`Octave ${this.octaveOffset >= 0 ? `+${this.octaveOffset}` : this.octaveOffset}`);
         return;
       }
@@ -143,6 +146,10 @@ export class MidiKeyboardController {
 
   isKeyboardEnabled(): boolean {
     return this.keyboardEnabled;
+  }
+
+  getOctaveOffset(): number {
+    return this.octaveOffset;
   }
 
   async connectMidi(): Promise<string> {

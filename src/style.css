@@ -27,6 +27,23 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.file-btn:focus-within {
+  outline: 2px solid var(--signal-orange);
+  outline-offset: 2px;
+}
+
 .skip-link {
   position: absolute;
   left: -9999px;
@@ -121,8 +138,23 @@ h1 {
 .transport {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+.topbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid var(--steel);
+  background: rgba(5, 6, 8, 0.55);
+}
+
+.btn.subtle {
+  color: var(--chrome);
+  border-color: var(--steel);
+  background: transparent;
 }
 
 .status-pill {
@@ -549,8 +581,9 @@ input[type='range']::-moz-range-thumb {
 }
 
 .meter-track {
+  position: relative;
   width: 100%;
-  height: 3px;
+  height: 6px;
   background: var(--obsidian);
 }
 
@@ -561,13 +594,27 @@ input[type='range']::-moz-range-thumb {
   transition: width 40ms linear;
 }
 
+.meter-peak {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0%;
+  width: 3px;
+  background: var(--cold-white);
+  pointer-events: none;
+}
+
+.meter-peak.clip {
+  background: #ef4444;
+}
+
 .vis-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: center;
-  gap: 0.75rem;
-  padding: 0.55rem 0.9rem;
+  gap: 0.45rem;
+  padding: 0.45rem 0.7rem;
 }
 
 .vis-ctrl {
@@ -576,7 +623,7 @@ input[type='range']::-moz-range-thumb {
   gap: 0.22rem;
   font-size: 0.68rem;
   color: var(--chrome);
-  min-width: 120px;
+  min-width: 96px;
 }
 
 /* Machined VST Rotary Knobs (2x3 grid) */
@@ -739,7 +786,7 @@ pre {
   margin: 0;
   font-size: 0.74rem;
   line-height: 1.5;
-  color: var(--chrome);
+  color: #d4dce8;
   white-space: pre-wrap;
   word-break: break-word;
 }

@@ -38,17 +38,28 @@
         </div>
 
         <div class="transport">
-          <span id="status-pill" class="status-pill">IDLE</span>
-          <button id="btn-start" class="btn primary" type="button">Start Audio</button>
-          <button id="btn-stop" class="btn" type="button" disabled>Stop</button>
-          <button id="btn-freeze" class="btn" type="button" aria-pressed="false" title="Geler la queue de réverbération sombre">FREEZE</button>
-          <button id="btn-kbd-play" class="btn" type="button" aria-pressed="false" title="Jouer la hauteur au clavier PC (Z-M / Q-I, [ ] octave)">KB</button>
-          <button id="btn-midi-connect" class="btn" type="button" title="Connecter un contrôleur Web MIDI">MIDI</button>
-          <button id="btn-export" class="btn" type="button">Export WAV</button>
-          <button id="btn-rec-wav" class="btn" type="button" title="Enregistrer la performance audio en direct (.wav)">● REC WAV</button>
-          <button id="btn-rec-webm" class="btn" type="button" title="Enregistrer la scène 3D + le son (.webm)">● REC WEBM</button>
-          <button id="btn-share-url" class="btn" type="button" title="Copier un lien vers ce son">Partager</button>
-          <button id="btn-reset-layout" class="btn" type="button" title="Réinitialiser la taille et position des panneaux">Reset Layout</button>
+          <div class="topbar-group" role="group" aria-label="Transport audio">
+            <span id="status-pill" class="status-pill">IDLE</span>
+            <button id="btn-start" class="btn primary" type="button">Démarrer</button>
+            <button id="btn-stop" class="btn" type="button" disabled>Stop</button>
+            <button id="btn-freeze" class="btn" type="button" aria-pressed="false" title="Geler la queue de réverbération sombre">FREEZE</button>
+          </div>
+
+          <div class="topbar-group" role="group" aria-label="Entrées clavier et MIDI">
+            <button id="btn-kbd-play" class="btn" type="button" aria-pressed="false" title="Jouer la hauteur au clavier PC (Z-M / Q-I, [ ] octave)">KB</button>
+            <button id="btn-midi-connect" class="btn" type="button" title="Connecter un contrôleur Web MIDI">MIDI</button>
+          </div>
+
+          <div class="topbar-group" role="group" aria-label="Capture et export">
+            <button id="btn-rec-wav" class="btn" type="button" title="Enregistrer la performance audio en direct (.wav)">● REC WAV</button>
+            <button id="btn-rec-webm" class="btn" type="button" title="Enregistrer la scène 3D + le son (.webm)">● REC WEBM</button>
+            <button id="btn-export" class="btn" type="button">Export WAV</button>
+          </div>
+
+          <div class="topbar-group" role="group" aria-label="Utilitaires">
+            <button id="btn-share-url" class="btn" type="button" title="Copier un lien vers ce son">Partager</button>
+            <button id="btn-reset-layout" class="btn subtle" type="button" title="Réinitialiser la taille et position des panneaux">Réinit. vue</button>
+          </div>
         </div>
 
         <div class="mode-switch" role="group" aria-label="Mode d'interface">
@@ -63,7 +74,7 @@
           <section class="module" data-module-id="proc">
             <div class="module-head">
               <h2 class="module-tag">01 // PROCEDURAL ENGINE</h2>
-              <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
+              <span class="drag-handle" tabindex="0" role="button" aria-label="Déplacer le module (flèches Haut ou Bas)" title="Glisser ou flèches Haut/Bas pour déplacer ce module">⋮⋮</span>
             </div>
 
             <div class="stack">
@@ -83,7 +94,7 @@
                 <label for="seed-input">Seed déterministe</label>
                 <div class="row-inline">
                   <input id="seed-input" type="text" value="noiselab-01" />
-                  <button id="btn-new-seed" class="btn" type="button">New</button>
+                  <button id="btn-new-seed" class="btn" type="button">Nouv.</button>
                 </div>
               </div>
 
@@ -94,7 +105,7 @@
                 </div>
                 <div class="row-inline">
                   <input id="mutate-amount" type="range" min="5" max="100" step="5" value="35" />
-                  <button id="btn-mutate" class="btn accent" type="button">Mutate</button>
+                  <button id="btn-mutate" class="btn accent" type="button">Muter</button>
                 </div>
               </div>
 
@@ -118,14 +129,14 @@
                 <input id="morph-slider" type="range" min="0" max="100" step="1" value="0" />
               </div>
 
-              <button id="btn-random-preset" class="btn accent full-btn" type="button">Random Preset</button>
+              <button id="btn-random-preset" class="btn accent full-btn" type="button">Preset aléatoire</button>
             </div>
           </section>
 
           <section class="module lab-only" data-module-id="presets">
             <div class="module-head">
               <h2 class="module-tag">02 // PRESETS (.NOISELAB.JSON)</h2>
-              <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
+              <span class="drag-handle" tabindex="0" role="button" aria-label="Déplacer le module (flèches Haut ou Bas)" title="Glisser ou flèches Haut/Bas pour déplacer ce module">⋮⋮</span>
             </div>
             <div class="stack">
               <div class="row-inline">
@@ -141,7 +152,7 @@
                 <button id="btn-preset-export" class="btn" type="button">Export .json</button>
                 <label class="btn file-btn">
                   Import .json
-                  <input id="preset-import-file" type="file" accept=".json,.noiselab.json,application/json" hidden />
+                  <input id="preset-import-file" class="sr-only" type="file" accept=".json,.noiselab.json,application/json" />
                 </label>
               </div>
               <p id="preset-status" class="status-msg" role="status"></p>
@@ -151,7 +162,7 @@
           <section class="module lab-only" data-module-id="export">
             <div class="module-head">
               <h2 class="module-tag">03 // EXPORT WAV AVANCÉ</h2>
-              <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
+              <span class="drag-handle" tabindex="0" role="button" aria-label="Déplacer le module (flèches Haut ou Bas)" title="Glisser ou flèches Haut/Bas pour déplacer ce module">⋮⋮</span>
             </div>
             <div class="export-opts">
               <label>Durée
@@ -190,7 +201,7 @@
           <section class="module lab-only" data-module-id="telemetry">
             <div class="module-head">
               <h2 class="module-tag">04 // TELEMETRY (ESPACE = PLAY)</h2>
-              <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
+              <span class="drag-handle" tabindex="0" role="button" aria-label="Déplacer le module (flèches Haut ou Bas)" title="Glisser ou flèches Haut/Bas pour déplacer ce module">⋮⋮</span>
             </div>
             <pre id="metrics-out">Cliquez sur "Start Audio" puis sculptez le son en direct.</pre>
           </section>
@@ -234,7 +245,7 @@
                   <input id="cam-zoom" type="range" min="1.8" max="8" step="0.1" value="3.6" />
                 </label>
                 <label class="vis-ctrl lab-only">
-                  Material <span id="vis-mat-val">1.0</span>
+                  Matière <span id="vis-mat-val">1.0</span>
                   <input id="vis-mat" type="range" min="0.2" max="2.0" step="0.1" value="1.0" />
                 </label>
                 <label class="vis-ctrl lab-only">
@@ -308,6 +319,7 @@
           <div class="stage-bottom-dock">
             <div class="meter-track" aria-hidden="true">
               <div id="rms-meter" class="meter-fill"></div>
+              <div id="peak-hold" class="meter-peak"></div>
             </div>
             <div class="vis-controls">
               <label class="vis-ctrl">
@@ -330,18 +342,18 @@
                 </select>
               </label>
               <label class="vis-ctrl lab-only">
-                Sensitivity <span id="vis-sens-val">1.0</span>
+                Sensibilité <span id="vis-sens-val">1.0</span>
                 <input id="vis-sens" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
               </label>
               <label class="vis-ctrl lab-only">
-                Displacement <span id="vis-disp-val">1.0</span>
+                Déplacement <span id="vis-disp-val">1.0</span>
                 <input id="vis-disp" type="range" min="0.2" max="2.0" step="0.1" value="1.0" />
               </label>
               <button id="btn-cam-mode" class="btn" type="button" aria-pressed="false">Souris : Orbite</button>
               <button id="btn-vis-drawer" class="btn" type="button" aria-expanded="false">Cadrage &amp; Routage</button>
               <button id="btn-seq-drawer" class="btn" type="button" aria-expanded="false">SEQ</button>
               <button id="btn-focus-3d" class="btn" type="button" aria-pressed="false">Focus 3D</button>
-              <button id="btn-reset-cam" class="btn" type="button">Reset Cam</button>
+              <button id="btn-reset-cam" class="btn" type="button">Réinit. cam</button>
             </div>
           </div>
         </main>
@@ -353,7 +365,7 @@
           <section class="module" data-module-id="sound">
             <div class="module-head">
               <h2 class="module-tag">05 // SOUND DESIGN (ROTARY)</h2>
-              <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
+              <span class="drag-handle" tabindex="0" role="button" aria-label="Déplacer le module (flèches Haut ou Bas)" title="Glisser ou flèches Haut/Bas pour déplacer ce module">⋮⋮</span>
             </div>
             <div id="knobs-grid" class="knobs-grid"></div>
           </section>

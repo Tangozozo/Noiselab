@@ -28,6 +28,8 @@ export class PresetsPanel {
   private readonly btnExport = document.getElementById('btn-preset-export') as HTMLButtonElement;
   private readonly importFile = document.getElementById('preset-import-file') as HTMLInputElement;
   private readonly statusEl = document.getElementById('preset-status') as HTMLParagraphElement;
+  private deleteConfirmName: string | null = null;
+  private deleteConfirmTimer: number | null = null;
 
   constructor(private readonly deps: PresetsPanelDeps) {
     for (const fp of FACTORY_PRESETS) {
@@ -97,6 +99,15 @@ export class PresetsPanel {
       const selected = this.listSelect.value;
       if (!selected || selected.startsWith('factory:')) return;
       const uName = selected.startsWith('user:') ? selected.slice('user:'.length) : selected;
+      if (this.deleteConfirmName !== uName) {
+        this.deleteConfirmName = uName;
+        this.btnDel.textContent = 'Confirmer ?';
+        this.btnDel.classList.add('recording');
+        if (this.deleteConfirmTimer !== null) window.clearTimeout(this.deleteConfirmTimer);
+        this.deleteConfirmTimer = window.setTimeout(() => this.clearDeleteConfirm(), 3000);
+        return;
+      }
+      this.clearDeleteConfirm();
       deletePresetFromStorage(uName);
       this.refreshList();
       this.setStatus(`Preset "${uName}" supprimé.`);
@@ -145,7 +156,18 @@ export class PresetsPanel {
     this.presetNameInput.value = name;
   }
 
+  private clearDeleteConfirm(): void {
+    this.deleteConfirmName = null;
+    if (this.deleteConfirmTimer !== null) {
+      window.clearTimeout(this.deleteConfirmTimer);
+      this.deleteConfirmTimer = null;
+    }
+    this.btnDel.textContent = '✕';
+    this.btnDel.classList.remove('recording');
+  }
+
   private syncDeleteState(): void {
+    this.clearDeleteConfirm();
     const val = this.listSelect.value;
     this.btnDel.disabled = !val || val.startsWith('factory:');
   }

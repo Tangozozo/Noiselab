@@ -1,8 +1,8 @@
 # NoiseLab
 
-Instrument web de synthèse sonore procédurale et de visualisation 3D temps réel, orienté textures industrielles, dark ambient et sound design expérimental.
+Synthétiseur procédural et visualiseur 3D temps réel dans le navigateur, pensé pour les textures industrielles, le dark ambient et le sound design expérimental.
 
-**[Ouvrir l'instrument en ligne](https://tangozozo.github.io/Noiselab/)**
+[Ouvrir l'instrument en ligne](https://tangozozo.github.io/Noiselab/)
 
 ![Cockpit NoiseLab](docs/assets/noiselab-cockpit.png)
 
@@ -14,10 +14,10 @@ Instrument web de synthèse sonore procédurale et de visualisation 3D temps ré
 
 ## Ce que ça fait
 
-- **Synthèse temps réel (`AudioWorklet`)** : sub PolyBLEP, bruits (blanc/rose/brun), Karplus-Strong 3 lignes, FM 2-op + Ring Mod, micro-granulaire, filtre SVF ZDF Cytomic, delay stéréo et reverb FDN 4 lignes avec mode `FREEZE`.
-- **8 familles & 12 presets d'usine** : génération déterministe par seed (Mulberry32), variations (`Mutate`), `Morph A ↔ B`, jeu au clavier PC (`KB`) et Web MIDI.
-- **3D WebGL réactive** : trois scènes GLSL (*Industrial Resonance*, *Digital Corruption*, *Sonic Matter*) chargées à la volée et pilotées par l'analyse spectrale réelle (`getFloatFrequencyData`).
-- **Capture & partage** : export WAV hors-ligne (16-bit PCM / 32-bit Float, boucle sans clic), enregistrement live `.wav` et `.webm` (audio + 3D), et partage complet par URL (y compris après mutation ou réglage avancé).
+- Synthèse temps réel (`AudioWorklet`) : sub PolyBLEP, bruits (blanc/rose/brun), Karplus-Strong 3 lignes, FM 2-op + Ring Mod, micro-granulaire, filtre SVF ZDF Cytomic, delay stéréo et reverb FDN 4 lignes avec mode `FREEZE`.
+- 8 familles et 12 presets d'usine : génération déterministe par seed (Mulberry32), variations (`Mutate`), `Morph A ↔ B`, jeu au clavier PC (`KB`) et Web MIDI.
+- 3D WebGL réactive : trois scènes GLSL (*Industrial Resonance*, *Digital Corruption*, *Sonic Matter*) chargées à la volée et pilotées par l'analyse spectrale (`getFloatFrequencyData`).
+- Capture et partage : export WAV hors-ligne (16-bit PCM / 32-bit Float, boucle sans clic), enregistrement live `.wav` et `.webm` (audio + 3D), et partage par URL (y compris après mutation ou réglage avancé).
 
 ## Installation
 

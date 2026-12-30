@@ -3,7 +3,7 @@
 ## ADR-001 — Ambition produit 5x+ et cible expérimental / dark ambient / crade
 - **Statut** : Validée (Phase 0 / Phase 1)
 - **Contexte** : Une version 2x (synthé web classique) manque d'identité ; une version 100x est irréaliste avant validation sonore.
-- **Décision** : Construire un cœur **5x** complet (procédural déterministe, 8 familles, 3D réactive, export WAV) enrichi uniquement des briques **10x** validées en Phase 2. Prioriser les artistes expérimentaux, dark ambient, drone et industrial noise.
+- **Décision** : Construire un cœur 5x (procédural déterministe, 8 familles, 3D réactive, export WAV) enrichi des briques 10x validées en Phase 2. Prioriser les artistes expérimentaux, dark ambient, drone et industrial noise.
 - **Conséquences** : Le DSP doit privilégier le grain, la non-linéarité, la dérive contrôlée et l'évolution lente plutôt que des oscillateurs propres.
 
 ## ADR-002 — Stack technique minimale 100 % client-side
@@ -28,10 +28,10 @@
 ## ADR-005 — Arbitrage DSP post-prototypage (Phase 2)
 - **Statut** : Validée (Phase 2, appuyée sur `PROTOTYPE_REPORT.md`)
 - **Décision** :
-  1. Le socle de synthèse hybride combinera **Prototype B** (bruit rose/brun, Karplus-Strong métallique, impulsions, wow/flutter, crackle, bitcrush, saturation asymétrique) + **FM feedback / RingMod / Lorenz** du **Prototype C**.
-  2. Les oscillateurs soustractifs (**Prototype A**) serviront de couche sub-drone après suppression des discontinuités (PolyBLEP ou formes douces saturées) afin d'éliminer les 4 sauts mesurés.
+  1. Le socle de synthèse hybride combine le Prototype B (bruit rose/brun, Karplus-Strong métallique, impulsions, wow/flutter, crackle, bitcrush, saturation asymétrique) avec FM feedback / RingMod / Lorenz du Prototype C.
+  2. Les oscillateurs soustractifs (Prototype A) servent de couche sub-drone après suppression des discontinuités (PolyBLEP ou formes douces saturées) afin d'éliminer les 4 sauts mesurés.
   3. Le granulaire reste borné à 4 grains pré-alloués sans allocation dynamique, activé seulement sur les familles ciblées.
-  4. La modulation **Lorenz** est retenue pour l'évolution continue ; **Sample & Hold** est réservé aux familles glitch/interférences.
+  4. La modulation Lorenz est retenue pour l'évolution continue ; Sample & Hold est réservé aux familles glitch/interférences.
 
 ## ADR-006 — Interface Vanilla TypeScript modulaire (zéro framework UI, zéro GSAP)
 - **Statut** : Validée (Phase 4)
@@ -47,7 +47,7 @@
 ## ADR-008 — SVF ZDF Cytomic & `DcBlocker` stéréo (V2.0)
 - **Statut** : Validée (Overhaul V2)
 - **Décision** : Remplacer le filtre Chamberlin par un SVF Zero-Delay Feedback (Andrew Simper) et insérer un `DcBlocker` (`R = 0.995`) stéréo après la saturation asymétrique, ainsi qu'une interpolation linéaire fractionnaire sur le delay et Karplus-Strong.
-- **Conséquences** : Stabilité totale jusqu'à Nyquist et `Q = 16`, suppression de la dérive DC en feedback et suppression du *zipper noise*.
+- **Conséquences** : Stable jusqu'à Nyquist et `Q = 16`, sans dérive DC en feedback ni *zipper noise*.
 
 ## ADR-009 — `PatchController` immuable & `reseed()` zéro allocation (V2.0)
 - **Statut** : Validée (Overhaul V2)
@@ -62,9 +62,9 @@
 ## ADR-011 — Reverb FDN 4×4 + `Freeze`, Morph A ↔ B & Web MIDI (V2.2)
 - **Statut** : Validée (V2.2)
 - **Décision** : Implémenter `DarkFdnReverb` (4 lignes premières, matrice Hadamard, mode `Freeze` sans allocation), conserver l'identité `(family, seed)` de `A` dans `morphPatches()` pour éviter tout `reseed()` en cours de sweep, et hydrater automatiquement les anciens presets V1 dépourvus des champs `reverb*`.
-- **Conséquences** : Nappes infinies stables, crossfading continu sans clic et rétrocompatibilité totale des presets V1.
+- **Conséquences** : Nappes infinies stables, crossfading continu sans clic et rétrocompatibilité des presets V1.
 
 ## ADR-012 — 12 Factory Presets lecture seule & Déploiement GitHub Pages (V2.3)
 - **Statut** : Validée (V2.3)
 - **Décision** : Générer 12 presets d'usine déterministes validés par `validatePresetJson()`, les isoler dans un `<optgroup>` protégé contre la suppression, et configurer Vite (`base: './'`, `worker: { format: 'es' }`) avec GitHub Actions.
-- **Conséquences** : Instrument immédiatement jouable dès le premier chargement et déployable sans serveur.
+- **Conséquences** : Instrument jouable dès le premier chargement et déployable sans serveur.
