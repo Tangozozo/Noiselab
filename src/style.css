@@ -1,0 +1,572 @@
+:root {
+  color-scheme: dark;
+  --obsidian: #050608;
+  --chassis: #0c0e12;
+  --graphite: #12151b;
+  --steel: #1f242e;
+  --steel-hi: #323a49;
+  --chrome: #8e98a8;
+  --cold-white: #e5eaf2;
+  --signal-orange: #f97316;
+  --ok-phosphor: #22c55e;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--obsidian);
+  color: var(--cold-white);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+body.mode-direct .lab-only {
+  display: none !important;
+}
+
+/* Full-viewport desktop cockpit */
+.instrument-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #0e1118 0%, var(--obsidian) 70%);
+}
+
+/* Topbar */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 1rem;
+  background: linear-gradient(180deg, #12151b 0%, var(--chassis) 100%);
+  border-bottom: 1px solid var(--steel);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #2b313d;
+  border: 1px solid #000;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.led.active {
+  background: var(--ok-phosphor);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
+}
+
+.badge {
+  display: block;
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  color: var(--signal-orange);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.12rem;
+  letter-spacing: 0.18em;
+  font-weight: 700;
+}
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.status-pill {
+  font-size: 0.68rem;
+  padding: 0.34rem 0.58rem;
+  border: 1px solid var(--steel);
+  background: var(--obsidian);
+  color: var(--chrome);
+  letter-spacing: 0.08em;
+}
+
+.status-pill.running {
+  border-color: rgba(34, 197, 94, 0.6);
+  color: var(--ok-phosphor);
+}
+
+.mode-switch {
+  display: inline-flex;
+  border: 1px solid var(--steel);
+  background: var(--obsidian);
+}
+
+.mode-btn {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  padding: 0.38rem 0.68rem;
+  border: 0;
+  background: transparent;
+  color: var(--chrome);
+  cursor: pointer;
+}
+
+.mode-btn.active {
+  background: #2b1606;
+  color: var(--cold-white);
+  box-shadow: inset 0 -2px 0 var(--signal-orange);
+}
+
+/* 3-column Cockpit: Left Rack | Centered 3D Stage | Right Rack */
+.cockpit {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 310px;
+}
+
+.rack {
+  background: var(--chassis);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--steel-hi) var(--obsidian);
+}
+
+.rack-left {
+  border-right: 1px solid var(--steel);
+}
+
+.rack-right {
+  border-left: 1px solid var(--steel);
+}
+
+.module {
+  background: var(--graphite);
+  border: 1px solid var(--steel);
+  padding: 0.75rem;
+}
+
+.module-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.38rem;
+  border-bottom: 1px solid var(--steel);
+}
+
+.module-tag {
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  color: var(--chrome);
+}
+
+h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--signal-orange);
+  border-bottom: 1px solid var(--steel);
+  padding-bottom: 0.25rem;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.62rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+label {
+  font-size: 0.7rem;
+  color: var(--chrome);
+}
+
+.val-readout {
+  font-size: 0.7rem;
+  color: var(--cold-white);
+}
+
+.row-inline {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.row-inline input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+}
+
+.grow-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  padding: 0.4rem 0.68rem;
+  background: #181c24;
+  color: var(--cold-white);
+  border: 1px solid var(--steel-hi);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--chrome);
+  background: #1f242f;
+}
+
+.btn.primary,
+.btn.accent {
+  border-color: var(--signal-orange);
+  background: #2b1606;
+}
+
+.btn.primary:hover:not(:disabled),
+.btn.accent:hover:not(:disabled) {
+  background: #3c1e07;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+input[type='text'],
+select {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  padding: 0.38rem 0.48rem;
+  background: var(--obsidian);
+  color: var(--cold-white);
+  border: 1px solid var(--steel-hi);
+  min-width: 0;
+}
+
+select {
+  width: 100%;
+}
+
+/* Machined industrial sliders */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  background: var(--obsidian);
+  border: 1px solid var(--steel-hi);
+  outline: none;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 15px;
+  background: var(--chrome);
+  border: 1px solid var(--obsidian);
+  cursor: pointer;
+}
+
+input[type='range']:hover::-webkit-slider-thumb,
+input[type='range']:focus::-webkit-slider-thumb {
+  background: var(--signal-orange);
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 11px;
+  height: 15px;
+  background: var(--chrome);
+  border: 1px solid var(--obsidian);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+/* Center 3D Stage */
+.stage-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--obsidian);
+  overflow: hidden;
+}
+
+.stage-top-hud {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.75rem;
+  right: 0.75rem;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+
+.vis-telemetry {
+  font-size: 0.68rem;
+  color: var(--chrome);
+  background: rgba(12, 14, 18, 0.76);
+  border: 1px solid var(--steel);
+  padding: 0.3rem 0.55rem;
+  backdrop-filter: blur(8px);
+}
+
+.scope-canvas {
+  border: 1px solid var(--steel);
+  background: rgba(7, 8, 10, 0.85);
+}
+
+.stage-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.vis-container {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.vis-container:active {
+  cursor: grabbing;
+}
+
+.vis-fallback {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--chrome);
+  font-size: 0.8rem;
+}
+
+/* Technical corner reticles over 3D viewport */
+.reticle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  border-color: rgba(142, 152, 168, 0.35);
+  border-style: solid;
+  z-index: 2;
+}
+
+.reticle-tl { top: 10px; left: 10px; border-width: 1px 0 0 1px; }
+.reticle-tr { top: 10px; right: 10px; border-width: 1px 1px 0 0; }
+.reticle-bl { bottom: 10px; left: 10px; border-width: 0 0 1px 1px; }
+.reticle-br { bottom: 10px; right: 10px; border-width: 0 1px 1px 0; }
+
+/* Floating bottom dock over 3D stage */
+.vis-drawer {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.9rem;
+  padding: 0.75rem 0.95rem;
+  background: rgba(12, 14, 18, 0.93);
+  border-top: 1px solid var(--steel-hi);
+  backdrop-filter: blur(12px);
+}
+
+.vis-drawer[hidden] {
+  display: none;
+}
+
+.drawer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.drawer-title {
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  color: var(--signal-orange);
+}
+
+.drawer-hint {
+  color: var(--chrome);
+  letter-spacing: 0.02em;
+}
+
+.drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 0.55rem 0.75rem;
+}
+
+.stage-bottom-dock {
+  position: relative;
+  z-index: 3;
+  background: rgba(12, 14, 18, 0.86);
+  border-top: 1px solid var(--steel);
+  backdrop-filter: blur(10px);
+}
+
+.meter-track {
+  width: 100%;
+  height: 3px;
+  background: var(--obsidian);
+}
+
+.meter-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--signal-orange);
+  transition: width 40ms linear;
+}
+
+.vis-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.9rem;
+}
+
+.vis-ctrl {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  font-size: 0.68rem;
+  color: var(--chrome);
+  min-width: 120px;
+}
+
+/* Right rack Advanced DSP */
+.adv-details summary {
+  cursor: pointer;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  color: var(--chrome);
+  user-select: none;
+}
+
+.adv-grid {
+  margin-top: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.adv-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: var(--chassis);
+  border: 1px solid var(--steel);
+  padding: 0.6rem;
+}
+
+.file-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.export-opts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.export-opts label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.check-label {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 0.45rem !important;
+  grid-column: 1 / -1;
+}
+
+.status-msg {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--signal-orange);
+  min-height: 1em;
+}
+
+pre {
+  margin: 0;
+  font-size: 0.69rem;
+  line-height: 1.45;
+  color: var(--chrome);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Responsive fallback for narrow screens (< 1024px) */
+@media (max-width: 1024px) {
+  .instrument-shell {
+    height: auto;
+    overflow: auto;
+  }
+
+  .cockpit {
+    grid-template-columns: 1fr;
+  }
+
+  .stage-center {
+    order: -1;
+    min-height: 360px;
+  }
+
+  .rack {
+    overflow: visible;
+    border-left: 0;
+    border-right: 0;
+    border-top: 1px solid var(--steel);
+  }
+}
