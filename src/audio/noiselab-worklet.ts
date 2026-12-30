@@ -8,7 +8,8 @@ type WorkletMessage =
   | { type: 'record'; recording: boolean }
   | { type: 'recycle'; left: Float32Array; right: Float32Array }
   | { type: 'grain-sample'; samples: Float32Array }
-  | { type: 'grain-clear' };
+  | { type: 'grain-clear' }
+  | { type: 'trigger'; accent: boolean };
 
 const FALLBACK_PATCH: SynthPatch = {
   engineVersion: ENGINE_VERSION,
@@ -124,6 +125,8 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
         }
       } else if (msg.type === 'grain-clear') {
         this.engine.clearGrainSample();
+      } else if (msg.type === 'trigger') {
+        this.engine.triggerStrike(Boolean(msg.accent));
       }
     };
   }

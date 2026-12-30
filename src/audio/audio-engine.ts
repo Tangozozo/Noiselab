@@ -94,6 +94,10 @@ export class AudioEngine implements AudioEnginePort {
     this.workletNode.port.postMessage({ type: 'patch', patch });
   }
 
+  triggerStrike(accent = false): void {
+    this.workletNode?.port.postMessage({ type: 'trigger', accent });
+  }
+
   async stop(): Promise<void> {
     const myOp = ++this.opId;
     if (!this.ctx || !this.workletNode) {

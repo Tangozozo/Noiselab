@@ -328,6 +328,11 @@ export class HybridDspEngine {
     this.active = active;
   }
 
+  triggerStrike(accent = false): void {
+    this.strikeEnv = accent ? 1.0 : 0.72;
+    this.grainSpawnTimer = 0;
+  }
+
   setTargetPatch(patch: SynthPatch): void {
     const identityChanged =
       patch.seed !== this.targetPatch.seed || patch.family !== this.targetPatch.family;

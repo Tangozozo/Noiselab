@@ -18,7 +18,7 @@ export class MorphController {
   private readonly slider = document.getElementById('morph-slider') as HTMLInputElement;
   private readonly valEl = document.getElementById('morph-val') as HTMLSpanElement;
 
-  constructor(deps: MorphControllerDeps) {
+  constructor(private readonly deps: MorphControllerDeps) {
     this.slotA = { ...deps.initialPatch };
     this.slotB = { ...deps.initialSlotB };
 
@@ -43,5 +43,14 @@ export class MorphController {
     });
 
     this.slider.addEventListener('change', () => deps.onCommit());
+  }
+
+  setMorphNormalized(t: number): void {
+    const clamped = Math.min(1, Math.max(0, t));
+    this.slider.value = String(Math.round(clamped * 100));
+    const pctB = Math.round(clamped * 100);
+    const pctA = 100 - pctB;
+    this.valEl.textContent = pctB === 0 ? 'A 100%' : pctA === 0 ? 'B 100%' : `A${pctA}/B${pctB}`;
+    this.deps.onMorphedLive(morphPatches(this.slotA, this.slotB, clamped));
   }
 }

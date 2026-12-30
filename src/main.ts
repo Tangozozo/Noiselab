@@ -14,6 +14,8 @@ import { CaptureController } from './ui/capture-controller.ts';
 import { MorphController } from './ui/morph-controller.ts';
 import { VisualControls } from './ui/visual-controls.ts';
 import { GranularPanel } from './ui/granular-panel.ts';
+import { SequencerDrawer } from './ui/sequencer-drawer.ts';
+import { applySemitoneOffset } from './procedural/step-sequencer.ts';
 import { decodeShareHash, encodeShareHash, type SharedUrlState } from './presets/url-share.ts';
 import { clamp } from './core/dsp-utils.ts';
 
@@ -165,7 +167,7 @@ const captureController = new CaptureController({
   },
 });
 
-new MorphController({
+const morphController = new MorphController({
   initialPatch,
   initialSlotB: procedural.createVariation(initialPatch, 0.55, `${initialPatch.seed}~morphB`).patch,
   getCurrentPatch: () => patchCtrl.getCurrentPatch(),
@@ -180,6 +182,40 @@ new MorphController({
   },
   onCommit: commitHistory,
   onStatus: (text) => presetsPanel.setStatus(text),
+});
+
+let seqBaseFreqHz = initialPatch.baseFreqHz;
+const sequencerDrawer = new SequencerDrawer({
+  ensureAudioRunning: async () => {
+    if (audioEngine.getState().status !== 'running') await togglePlayback();
+  },
+  onStart: () => {
+    seqBaseFreqHz = knobFreq.getValue();
+  },
+  onStop: () => {
+    knobFreq.setValue(Math.round(clamp(seqBaseFreqHz, 24, 440)));
+    pushMacroChangesLive();
+  },
+  onStep: (_stepIndex, step, autoTarget) => {
+    if (step.active) {
+      audioEngine.triggerStrike(step.accent);
+      if (step.pitchSemi !== 0) {
+        knobFreq.setValue(Math.round(clamp(applySemitoneOffset(seqBaseFreqHz, step.pitchSemi), 24, 440)));
+      } else {
+        knobFreq.setValue(Math.round(clamp(seqBaseFreqHz, 24, 440)));
+      }
+    }
+    if (autoTarget === 'morph') {
+      morphController.setMorphNormalized(step.autoValue);
+      return;
+    }
+    if (autoTarget !== 'off') {
+      macroKnobMap[autoTarget].setValue(step.autoValue);
+    }
+    if (step.active || autoTarget !== 'off') {
+      pushMacroChangesLive();
+    }
+  },
 });
 
 const macroKnobMap: Record<MacroKey, RotaryKnob> = {
@@ -340,6 +376,7 @@ function regenerateFromSeed(resetFreqToFamily = false): void {
 
 async function togglePlayback(): Promise<void> {
   if (audioEngine.getState().status === 'running') {
+    sequencerDrawer.stop();
     await captureController.stopAllRecordings();
     btnStop.disabled = true;
     await audioEngine.stop();

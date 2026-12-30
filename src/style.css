@@ -794,6 +794,111 @@ pre {
   justify-content: flex-end;
 }
 
+/* V3.2 Step Sequencer Drawer */
+.seq-drawer {
+  background: var(--chassis);
+  border-top: 1px solid var(--steel-hi);
+  padding: 0.6rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
+.seq-drawer[hidden] {
+  display: none;
+}
+
+.seq-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.seq-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  color: var(--chrome);
+}
+
+.seq-ctrl input[type='number'] {
+  width: 48px;
+  padding: 0.25rem 0.35rem;
+  background: var(--obsidian);
+  color: var(--cold-white);
+  border: 1px solid var(--steel-hi);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+.seq-ctrl input[type='range'] {
+  width: 84px;
+}
+
+.seq-ctrl select {
+  width: auto;
+  padding: 0.26rem 0.4rem;
+}
+
+.seq-grid {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 0.28rem;
+}
+
+.seq-col {
+  background: var(--graphite);
+  border: 1px solid var(--steel);
+  padding: 0.28rem 0.2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.24rem;
+  min-width: 0;
+}
+
+.seq-col.playing {
+  border-color: var(--ok-phosphor);
+  box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.35);
+}
+
+.seq-idx,
+.seq-val {
+  font-size: 0.64rem;
+  color: var(--chrome);
+}
+
+.seq-pad {
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  padding: 0.26rem 0;
+  background: var(--obsidian);
+  color: var(--chrome);
+  border: 1px solid var(--steel-hi);
+  cursor: pointer;
+}
+
+.seq-pad.active {
+  background: #3c1e07;
+  border-color: var(--signal-orange);
+  color: var(--cold-white);
+}
+
+.seq-pad.accent {
+  background: var(--signal-orange);
+  border-color: var(--cold-white);
+  color: #050608;
+  font-weight: 700;
+}
+
+.seq-slider {
+  width: 100%;
+}
+
 /* Responsive fallback for narrow screens (< 1024px) */
 @media (max-width: 1024px) {
   .instrument-shell {
@@ -849,5 +954,9 @@ pre {
   .vis-telemetry {
     max-width: 100%;
     font-size: 0.68rem;
+  }
+
+  .seq-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
