@@ -782,6 +782,32 @@ input[type='range']::-moz-range-thumb {
   min-height: 1em;
 }
 
+.morph-slots {
+  font-size: 0.66rem;
+  color: var(--chrome);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.telemetry-badges {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.3rem;
+  margin-bottom: 0.5rem;
+}
+
+.tel-badge {
+  font-size: 0.68rem;
+  padding: 0.24rem 0.4rem;
+  background: var(--obsidian);
+  border: 1px solid var(--steel);
+  color: var(--cold-white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 pre {
   margin: 0;
   font-size: 0.74rem;

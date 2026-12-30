@@ -72,7 +72,8 @@ export class CaptureController {
   private async runOfflineExport(): Promise<void> {
     const isLab = document.body.classList.contains('mode-lab');
     this.btnExport.disabled = true;
-    this.btnExport.textContent = 'Exporting...';
+    this.btnExport.setAttribute('aria-busy', 'true');
+    this.btnExport.textContent = 'Export...';
     try {
       const currentPatch = this.deps.getCurrentPatch();
       const format: WavSampleFormat = isLab ? (this.formatSel.value as WavSampleFormat) : 'pcm16';
@@ -90,8 +91,11 @@ export class CaptureController {
         new Blob([res.wavBytes.buffer as ArrayBuffer], { type: 'audio/wav' }),
         `noiselab-${currentPatch.family}-${currentPatch.seed}-${res.audioHash}${suffix}.wav`,
       );
+    } catch (err) {
+      this.deps.onError(err instanceof Error ? err.message : String(err));
     } finally {
       this.btnExport.disabled = false;
+      this.btnExport.setAttribute('aria-busy', 'false');
       this.btnExport.textContent = 'Export WAV';
     }
   }

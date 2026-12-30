@@ -3,15 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="NoiseLab — Instrument numérique expérimental de synthèse sonore procédurale dark ambient/industrial, reverb FDN Freeze, morphing A↔B et visualisation 3D WebGL/GLSL temps réel." />
-    <meta property="og:title" content="NoiseLab — Instrument de Synthèse Procédurale & Audiovisuel" />
-    <meta property="og:description" content="Synthétiseur procédural temps réel (AudioWorklet), 8 familles sonores, 3 moteurs 3D GLSL, export WAV 16/32-bit, capture WebM et partage par URL." />
+    <meta
+      name="description"
+      content="NoiseLab — Instrument numérique expérimental de synthèse sonore procédurale dark ambient et industrielle, reverb FDN Freeze, morphing A↔B et visualisation 3D WebGL/GLSL temps réel."
+    />
+    <meta property="og:title" content="NoiseLab — Synthèse Procédurale & Laboratoire Audiovisuel" />
+    <meta
+      property="og:description"
+      content="Synthétiseur Web Audio (AudioWorklet 48 kHz), 8 familles sonores déterministes, 3 moteurs 3D GLSL, export WAV 16/32-bit et capture WebM."
+    />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://tangozozo.github.io/Noiselab/og-image.png" />
     <link rel="canonical" href="https://tangozozo.github.io/Noiselab/" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; font-src 'self';" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23050608' stroke='%23f97316' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='13' fill='%23f97316'%3ENL%3C/text%3E%3C/svg%3E" />
-    <title>NoiseLab — Instrument de Synthèse Procédurale &amp; Audiovisuel</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; font-src 'self';"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23050608' stroke='%23f97316' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='13' fill='%23f97316'%3ENL%3C/text%3E%3C/svg%3E"
+    />
+    <title>NoiseLab — Synthèse Procédurale &amp; Laboratoire Audiovisuel</title>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -21,367 +34,356 @@
         "applicationCategory": "MultimediaApplication",
         "operatingSystem": "Web Browser",
         "inLanguage": "fr",
-        "description": "Instrument numérique expérimental de synthèse sonore procédurale dark ambient/industrial, reverb FDN Freeze, morphing A↔B et visualisation 3D WebGL/GLSL temps réel."
+        "description": "Instrument numérique expérimental de synthèse sonore procédurale dark ambient et industrielle, reverb FDN Freeze, morphing A↔B et visualisation 3D WebGL/GLSL temps réel."
       }
     </script>
+    <link rel="stylesheet" href="/src/landing/landing.css" />
   </head>
-  <body class="mode-direct">
-    <a class="skip-link" href="#main-stage">Aller à la scène 3D</a>
-    <div class="instrument-shell">
-      <header class="topbar">
-        <div class="brand-block">
-          <span id="engine-led" class="led" aria-hidden="true"></span>
-          <div class="brand-text">
-            <span class="badge">NL-01 // PROCEDURAL AUDIOVISUAL INSTRUMENT</span>
-            <h1>NOISELAB</h1>
-          </div>
+  <body>
+    <a class="skip-link" href="#main-content">Aller au contenu principal</a>
+
+    <header class="site-header">
+      <a class="brand" href="#hero" aria-label="NoiseLab accueil">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-code">NL-01</span>
+        <span class="brand-name">NOISELAB</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Navigation principale">
+        <a href="#cockpit-preview">Cockpit</a>
+        <a href="#listen">Écoute</a>
+        <a href="#families">Familles</a>
+        <a href="#architecture">Architecture</a>
+      </nav>
+
+      <a class="cta-btn primary" data-magnetic="0.16" href="./app.html">Ouvrir l'instrument →</a>
+    </header>
+
+    <main id="main-content">
+      <!-- 01 // HERO -->
+      <section id="hero" class="hero" aria-label="Présentation NoiseLab">
+        <div class="hero-backdrop" aria-hidden="true">
+          <img
+            class="hero-poster"
+            src="./og-image.png"
+            alt=""
+            width="1440"
+            height="900"
+            decoding="async"
+          />
+          <div id="hero-canvas" class="hero-canvas"></div>
+          <div class="hero-scrim"></div>
         </div>
 
-        <div class="transport">
-          <div class="topbar-group" role="group" aria-label="Transport audio">
-            <span id="status-pill" class="status-pill">IDLE</span>
-            <button id="btn-start" class="btn primary" type="button">Démarrer</button>
-            <button id="btn-stop" class="btn" type="button" disabled>Stop</button>
-            <button id="btn-freeze" class="btn" type="button" aria-pressed="false" title="Geler la queue de réverbération sombre">FREEZE</button>
+        <div class="container hero-inner">
+          <p class="eyebrow" data-hero-anim>LABORATOIRE AUDIOVISUEL PROCÉDURAL · AUDIO WORKLET 48 KHZ</p>
+          <h1 class="hero-title" data-motion-text="words">
+            Synthèse procédurale pour matières sombres.
+          </h1>
+          <p class="hero-lead" data-hero-anim>
+            Un instrument Web Audio et WebGL sans serveur pour sculpter des textures industrielles,
+            drones sub-graves et résonances métalliques en temps réel, avec export WAV 32-bit et
+            capture vidéo directe.
+          </p>
+
+          <div class="hero-actions" data-hero-anim>
+            <a class="cta-btn primary lg" data-magnetic="0.18" href="./app.html">
+              Ouvrir l'instrument →
+            </a>
+            <a class="cta-btn ghost lg" href="#listen">Écouter les rendus</a>
           </div>
 
-          <div class="topbar-group" role="group" aria-label="Entrées clavier et MIDI">
-            <button id="btn-kbd-play" class="btn" type="button" aria-pressed="false" title="Jouer la hauteur au clavier PC (Z-M / Q-I, [ ] octave)">KB</button>
-            <button id="btn-midi-connect" class="btn" type="button" title="Connecter un contrôleur Web MIDI">MIDI</button>
+          <dl class="spec-strip" data-hero-anim>
+            <div>
+              <dt>Moteur DSP</dt>
+              <dd>AudioWorklet 48 kHz · 0 alloc</dd>
+            </div>
+            <div>
+              <dt>Reproductibilité</dt>
+              <dd>Mulberry32 + FNV-1a</dd>
+            </div>
+            <div>
+              <dt>Rendu 3D</dt>
+              <dd>3 scènes GLSL réactives</dd>
+            </div>
+            <div>
+              <dt>Exécution</dt>
+              <dd>100 % client-side</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- 02 // COCKPIT SHOWCASE -->
+      <section id="cockpit-preview" class="section cockpit-section" data-parallax-section>
+        <div class="container">
+          <div class="section-head" data-reveal="fade-up">
+            <span class="section-index">01 // L'INSTRUMENT</span>
+            <h2 data-motion-text="words">Une interface de laboratoire, du premier drone au patch avancé.</h2>
+            <p class="section-sub">
+              Basculez entre le mode <strong>DIRECT</strong> (6 encodeurs, 12 presets d'usine, Morph A↔B)
+              et <strong>LAB (Pro)</strong> pour ouvrir le séquenceur euclidien 16 pas, le sampler
+              granulaire et la matrice de modulation 4 slots.
+            </p>
           </div>
 
-          <div class="topbar-group" role="group" aria-label="Capture et export">
-            <button id="btn-rec-wav" class="btn" type="button" title="Enregistrer la performance audio en direct (.wav)">● REC WAV</button>
-            <button id="btn-rec-webm" class="btn" type="button" title="Enregistrer la scène 3D + le son (.webm)">● REC WEBM</button>
-            <button id="btn-export" class="btn" type="button">Export WAV</button>
-          </div>
+          <figure class="cockpit-frame" data-image-reveal>
+            <img
+              data-parallax-image
+              data-parallax-speed="0.1"
+              src="./og-image.png"
+              alt="Capture du cockpit NoiseLab en 1440×900 : racks de contrôle latéraux, scène 3D centrale Industrial Resonance et encodeurs rotatifs"
+              width="1440"
+              height="900"
+              loading="lazy"
+            />
+            <figcaption>Capture réelle du cockpit NoiseLab (1440×900, Chromium WebGL2).</figcaption>
+          </figure>
 
-          <div class="topbar-group" role="group" aria-label="Utilitaires">
-            <button id="btn-share-url" class="btn" type="button" title="Copier un lien vers ce son">Partager</button>
-            <button id="btn-reset-layout" class="btn subtle" type="button" title="Réinitialiser la taille et position des panneaux">Réinit. vue</button>
+          <div class="pillars-grid" data-reveal-group>
+            <article class="pillar-card" data-reveal-item>
+              <span class="card-tag">MODE DIRECT / LAB</span>
+              <h3>Écoute immédiate sans détour</h3>
+              <p>
+                Chaque mouvement d'encodeur, mutation ou crossfade Morph A↔B agit en continu sur
+                le graphe AudioWorklet avec lissage anti-clic de 20 ms.
+              </p>
+            </article>
+            <article class="pillar-card" data-reveal-item>
+              <span class="card-tag">SÉQUENCEUR WORKLET</span>
+              <h3>Horloge euclidienne sample-accurate</h3>
+              <p>
+                L'horloge 16 pas tourne directement dans le thread audio : aucune dérive même
+                lorsque l'onglet passe en arrière-plan.
+              </p>
+            </article>
+            <article class="pillar-card" data-reveal-item>
+              <span class="card-tag">CAPTURE &amp; PARTAGE</span>
+              <h3>WAV 32-bit, WebM et liens exacts</h3>
+              <p>
+                Exportez des boucles hors-ligne en Web Worker, filmez scène 3D + son en WebM ou
+                partagez un patch complet dans le hash de l'URL.
+              </p>
+            </article>
           </div>
         </div>
+      </section>
 
-        <div class="mode-switch" role="group" aria-label="Mode d'interface">
-          <button id="btn-mode-direct" class="mode-btn active" type="button" aria-pressed="true">DIRECT</button>
-          <button id="btn-mode-lab" class="mode-btn" type="button" aria-pressed="false">LAB (Pro)</button>
+      <!-- 03 // AUDIO SHOWCASE -->
+      <section id="listen" class="section listen-section">
+        <div class="container">
+          <div class="section-head" data-reveal="fade-up">
+            <span class="section-index">02 // RENDUS DIRECTS DU MOTEUR</span>
+            <h2 data-motion-text="words">Trois textures brutes rendues par HybridDspEngine.</h2>
+            <p class="section-sub">
+              Fichiers WAV générés hors-ligne directement par le moteur DSP, sans post-traitement externe.
+            </p>
+          </div>
+
+          <div class="audio-grid" data-reveal-group>
+            <article class="audio-card" data-reveal-item>
+              <div class="audio-card-head">
+                <span class="card-tag">INDUSTRIAL MACHINERY</span>
+                <button
+                  class="play-pill"
+                  type="button"
+                  data-audio-trigger="audio-iron"
+                  aria-pressed="false"
+                >
+                  ▶ Écouter
+                </button>
+              </div>
+              <h3>Iron Silo</h3>
+              <p>Impulsions lourdes, résonateurs graves et saturation asymétrique à 48 Hz.</p>
+              <audio id="audio-iron" controls preload="none" src="./audio/iron-silo.wav">
+                Votre navigateur ne supporte pas la lecture audio HTML5.
+              </audio>
+            </article>
+
+            <article class="audio-card" data-reveal-item>
+              <div class="audio-card-head">
+                <span class="card-tag">DYSTOPIAN ATMOSPHERES</span>
+                <button
+                  class="play-pill"
+                  type="button"
+                  data-audio-trigger="audio-abyss"
+                  aria-pressed="false"
+                >
+                  ▶ Écouter
+                </button>
+              </div>
+              <h3>Abyssal Sub-Vault</h3>
+              <p>Drone sub-grave, nuage granulaire sombre et reverb FDN 4×4 à longue décroissance.</p>
+              <audio id="audio-abyss" controls preload="none" src="./audio/abyssal-sub-vault.wav">
+                Votre navigateur ne supporte pas la lecture audio HTML5.
+              </audio>
+            </article>
+
+            <article class="audio-card" data-reveal-item>
+              <div class="audio-card-head">
+                <span class="card-tag">METALLIC RESONANCE</span>
+                <button
+                  class="play-pill"
+                  type="button"
+                  data-audio-trigger="audio-steel"
+                  aria-pressed="false"
+                >
+                  ▶ Écouter
+                </button>
+              </div>
+              <h3>Cold Steel Tank</h3>
+              <p>Banc Karplus-Strong 3 lignes inharmoniques à Q élevé et modulation Lorenz.</p>
+              <audio id="audio-steel" controls preload="none" src="./audio/cold-steel-tank.wav">
+                Votre navigateur ne supporte pas la lecture audio HTML5.
+              </audio>
+            </article>
+          </div>
         </div>
-      </header>
+      </section>
 
-      <div id="cockpit" class="cockpit">
-        <!-- RACK GAUCHE : GÉNÉRATION, PRESETS, EXPORT AVANCÉ & TÉLÉMÉTRIE -->
-        <aside id="rack-left" class="rack rack-left" aria-label="Génération et gestion de patchs">
-          <section class="module" data-module-id="proc">
-            <div class="module-head">
-              <h2 class="module-tag">01 // PROCEDURAL ENGINE</h2>
-              <span class="drag-handle" tabindex="0" role="button" aria-label="Déplacer le module (flèches Haut ou Bas)" title="Glisser ou flèches Haut/Bas pour déplacer ce module">⋮⋮</span>
-            </div>
-
-            <div class="stack">
-              <div class="field">
-                <label for="factory-quick-select">Presets d'usine (12)</label>
-                <select id="factory-quick-select">
-                  <option value="">— Charger un preset d'usine —</option>
-                </select>
-              </div>
-
-              <div class="field">
-                <label for="family-select">Famille sonore</label>
-                <select id="family-select"></select>
-              </div>
-
-              <div class="field">
-                <label for="seed-input">Seed déterministe</label>
-                <div class="row-inline">
-                  <input id="seed-input" type="text" value="noiselab-01" />
-                  <button id="btn-new-seed" class="btn" type="button">Nouv.</button>
-                </div>
-              </div>
-
-              <div class="field">
-                <div class="label-row">
-                  <label for="mutate-amount">Variation</label>
-                  <span class="val-readout"><span id="mutate-val">35</span>%</span>
-                </div>
-                <div class="row-inline">
-                  <input id="mutate-amount" type="range" min="5" max="100" step="5" value="35" />
-                  <button id="btn-mutate" class="btn accent" type="button">Muter</button>
-                </div>
-              </div>
-
-              <div class="field">
-                <span class="field-label">Historique A/B</span>
-                <div class="row-2">
-                  <button id="btn-undo" class="btn" type="button" disabled>Undo</button>
-                  <button id="btn-redo" class="btn" type="button" disabled>Redo</button>
-                </div>
-              </div>
-
-              <div class="field">
-                <div class="label-row">
-                  <label for="morph-slider">Morph A ↔ B</label>
-                  <span id="morph-val" class="val-readout">A 100%</span>
-                </div>
-                <div class="row-2">
-                  <button id="btn-morph-a" class="btn" type="button" title="Capturer le patch actuel dans le slot A">Set A</button>
-                  <button id="btn-morph-b" class="btn" type="button" title="Capturer le patch actuel dans le slot B">Set B</button>
-                </div>
-                <input id="morph-slider" type="range" min="0" max="100" step="1" value="0" />
-              </div>
-
-              <button id="btn-random-preset" class="btn accent full-btn" type="button">Preset aléatoire</button>
-            </div>
-          </section>
-
-          <section class="module lab-only" data-module-id="presets">
-            <div class="module-head">
-              <h2 class="module-tag">02 // PRESETS (.NOISELAB.JSON)</h2>
-              <span class="drag-handle" tabindex="0" role="button" aria-label="Déplacer le module (flèches Haut ou Bas)" title="Glisser ou flèches Haut/Bas pour déplacer ce module">⋮⋮</span>
-            </div>
-            <div class="stack">
-              <div class="row-inline">
-                <input id="preset-name" type="text" placeholder="Nom du preset..." maxlength="64" aria-label="Nom du preset" />
-                <button id="btn-preset-save" class="btn" type="button">Sauver</button>
-              </div>
-              <div class="row-inline">
-                <select id="preset-list" class="grow-select" aria-label="Liste des presets"></select>
-                <button id="btn-preset-load" class="btn" type="button">Charger</button>
-                <button id="btn-preset-del" class="btn" type="button" title="Supprimer" aria-label="Supprimer le preset sélectionné">✕</button>
-              </div>
-              <div class="row-2">
-                <button id="btn-preset-export" class="btn" type="button">Export .json</button>
-                <label class="btn file-btn">
-                  Import .json
-                  <input id="preset-import-file" class="sr-only" type="file" accept=".json,.noiselab.json,application/json" />
-                </label>
-              </div>
-              <p id="preset-status" class="status-msg" role="status"></p>
-            </div>
-          </section>
-
-          <section class="module lab-only" data-module-id="export">
-            <div class="module-head">
-              <h2 class="module-tag">03 // EXPORT WAV AVANCÉ</h2>
-              <span class="drag-handle" tabindex="0" role="button" aria-label="Déplacer le module (flèches Haut ou Bas)" title="Glisser ou flèches Haut/Bas pour déplacer ce module">⋮⋮</span>
-            </div>
-            <div class="export-opts">
-              <label>Durée
-                <select id="export-duration">
-                  <option value="2">2 s</option>
-                  <option value="5" selected>5 s</option>
-                  <option value="10">10 s</option>
-                  <option value="30">30 s</option>
-                </select>
-              </label>
-              <label>Sample Rate
-                <select id="export-sr">
-                  <option value="48000" selected>48 kHz</option>
-                  <option value="44100">44.1 kHz</option>
-                </select>
-              </label>
-              <label>Canaux
-                <select id="export-ch">
-                  <option value="2" selected>Stéréo</option>
-                  <option value="1">Mono</option>
-                </select>
-              </label>
-              <label>Format
-                <select id="export-format">
-                  <option value="pcm16" selected>16-bit PCM</option>
-                  <option value="float32">32-bit Float</option>
-                </select>
-              </label>
-              <label class="check-label">
-                <input id="export-loop" type="checkbox" checked />
-                Boucle sans clic (crossfade)
-              </label>
-            </div>
-          </section>
-
-          <section class="module lab-only" data-module-id="telemetry">
-            <div class="module-head">
-              <h2 class="module-tag">04 // TELEMETRY (ESPACE = PLAY)</h2>
-              <span class="drag-handle" tabindex="0" role="button" aria-label="Déplacer le module (flèches Haut ou Bas)" title="Glisser ou flèches Haut/Bas pour déplacer ce module">⋮⋮</span>
-            </div>
-            <pre id="metrics-out">Cliquez sur "Start Audio" puis sculptez le son en direct.</pre>
-          </section>
-        </aside>
-
-        <div id="splitter-left" class="splitter" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Redimensionner panneau gauche"></div>
-
-        <!-- STAGE CENTRAL : 3D PLEIN CADRE + OVERLAYS HUD -->
-        <main id="main-stage" class="stage-center" tabindex="-1" aria-label="Visualisation 3D centrale">
-          <div class="stage-top-hud">
-            <span id="vis-telemetry" class="vis-telemetry">Espace: Play/Stop · Glisser: Orbite · Molette: Zoom</span>
-            <canvas id="scope-canvas" class="scope-canvas" width="210" height="32" tabindex="0" role="button" aria-pressed="false" aria-label="Oscilloscope temps réel, basculer WAVE ou SPEC"></canvas>
+      <!-- 04 // 8 FAMILLES SONORES -->
+      <section id="families" class="section families-section">
+        <div class="container">
+          <div class="section-head" data-reveal="fade-up">
+            <span class="section-index">03 // 8 ARCHITECTURES SONORES</span>
+            <h2 data-motion-text="words">Chaque famille impose ses lois DSP et son comportement 3D.</h2>
+            <p class="section-sub">
+              Cliquez sur une famille pour ouvrir NoiseLab directement initialisé sur son architecture.
+            </p>
           </div>
 
-          <div class="stage-viewport">
-            <div
-              id="vis-container"
-              class="vis-container"
-              aria-label="Visualisation 3D réactive au signal audio (glisser pour orbiter, molette pour zoomer)"
-            ></div>
-            <div class="reticle reticle-tl" aria-hidden="true"></div>
-            <div class="reticle reticle-tr" aria-hidden="true"></div>
-            <div class="reticle reticle-bl" aria-hidden="true"></div>
-            <div class="reticle reticle-br" aria-hidden="true"></div>
+          <ol class="family-list" data-reveal-group>
+            <li data-reveal-item>
+              <a class="family-row" href="./app.html#v=1&f=industrial-machinery&s=noiselab-01&hz=48&t=0.45&g=0.55&c=0.45&sp=0.45&m=0.82">
+                <span class="fam-num">01</span>
+                <span class="fam-name">Industrial Machinery</span>
+                <span class="fam-meta">48 Hz · Lorenz · LP · Sub + Karplus-Strong</span>
+                <span class="fam-go">Charger →</span>
+              </a>
+            </li>
+            <li data-reveal-item>
+              <a class="family-row" href="./app.html#v=1&f=electrical-interference&s=noiselab-01&hz=110&t=0.45&g=0.55&c=0.45&sp=0.45&m=0.82">
+                <span class="fam-num">02</span>
+                <span class="fam-name">Electrical Interference</span>
+                <span class="fam-meta">110 Hz · S&amp;H · BP · Hum 50/60 Hz + Ring Mod</span>
+                <span class="fam-go">Charger →</span>
+              </a>
+            </li>
+            <li data-reveal-item>
+              <a class="family-row" href="./app.html#v=1&f=mechanical-decay&s=noiselab-01&hz=62&t=0.45&g=0.55&c=0.45&sp=0.45&m=0.82">
+                <span class="fam-num">03</span>
+                <span class="fam-name">Mechanical Decay</span>
+                <span class="fam-meta">62 Hz · Lorenz · LP · Impulsions + Tape Wear</span>
+                <span class="fam-go">Charger →</span>
+              </a>
+            </li>
+            <li data-reveal-item>
+              <a class="family-row" href="./app.html#v=1&f=radio-transmission&s=noiselab-01&hz=220&t=0.45&g=0.55&c=0.45&sp=0.45&m=0.82">
+                <span class="fam-num">04</span>
+                <span class="fam-name">Radio Transmission</span>
+                <span class="fam-meta">220 Hz · S&amp;H · BP · FM Feedback + Dérive spectrale</span>
+                <span class="fam-go">Charger →</span>
+              </a>
+            </li>
+            <li data-reveal-item>
+              <a class="family-row" href="./app.html#v=1&f=digital-corruption&s=noiselab-01&hz=85&t=0.45&g=0.55&c=0.45&sp=0.45&m=0.82">
+                <span class="fam-num">05</span>
+                <span class="fam-name">Digital Corruption</span>
+                <span class="fam-meta">85 Hz · S&amp;H · LP · Bit-Grit + Glitch Bayer 3D</span>
+                <span class="fam-go">Charger →</span>
+              </a>
+            </li>
+            <li data-reveal-item>
+              <a class="family-row" href="./app.html#v=1&f=dystopian-atmospheres&s=noiselab-01&hz=38&t=0.45&g=0.55&c=0.45&sp=0.45&m=0.82">
+                <span class="fam-num">06</span>
+                <span class="fam-name">Dystopian Atmospheres</span>
+                <span class="fam-meta">38 Hz · Lorenz · LP · Reverb FDN abyssale</span>
+                <span class="fam-go">Charger →</span>
+              </a>
+            </li>
+            <li data-reveal-item>
+              <a class="family-row" href="./app.html#v=1&f=metallic-resonance&s=noiselab-01&hz=95&t=0.45&g=0.55&c=0.45&sp=0.45&m=0.82">
+                <span class="fam-num">07</span>
+                <span class="fam-name">Metallic Resonance</span>
+                <span class="fam-meta">95 Hz · Lorenz · BP · 3 lignes Karplus-Strong</span>
+                <span class="fam-go">Charger →</span>
+              </a>
+            </li>
+            <li data-reveal-item>
+              <a class="family-row" href="./app.html#v=1&f=synthetic-environments&s=noiselab-01&hz=74&t=0.45&g=0.55&c=0.45&sp=0.45&m=0.82">
+                <span class="fam-num">08</span>
+                <span class="fam-name">Synthetic Environments</span>
+                <span class="fam-meta">74 Hz · Lorenz · LP · Granulaire + Chladni 3D</span>
+                <span class="fam-go">Charger →</span>
+              </a>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- 05 // ARCHITECTURE -->
+      <section id="architecture" class="section arch-section">
+        <div class="container">
+          <div class="section-head" data-reveal="fade-up">
+            <span class="section-index">04 // ARCHITECTURE TEMPS RÉEL</span>
+            <h2 data-motion-text="words">Conçu comme un système audio déterministe, pas une démo visuelle.</h2>
           </div>
 
-          <div id="vis-drawer" class="vis-drawer" hidden>
-            <div class="drawer-col">
-              <div class="drawer-title">RECADRAGE 3D <span class="drawer-hint">(Glisser: Orbite · Clic droit/Shift: Pan · Molette: Zoom)</span></div>
-              <div class="drawer-grid">
-                <label class="vis-ctrl">
-                  Pan X <span id="cam-pan-x-val">0.00</span>
-                  <input id="cam-pan-x" type="range" min="-2" max="2" step="0.05" value="0" />
-                </label>
-                <label class="vis-ctrl">
-                  Pan Y <span id="cam-pan-y-val">0.00</span>
-                  <input id="cam-pan-y" type="range" min="-2" max="2" step="0.05" value="0" />
-                </label>
-                <label class="vis-ctrl">
-                  Zoom <span id="cam-zoom-val">3.60</span>
-                  <input id="cam-zoom" type="range" min="1.8" max="8" step="0.1" value="3.6" />
-                </label>
-                <label class="vis-ctrl lab-only">
-                  Matière <span id="vis-mat-val">1.0</span>
-                  <input id="vis-mat" type="range" min="0.2" max="2.0" step="0.1" value="1.0" />
-                </label>
-                <label class="vis-ctrl lab-only">
-                  Glitch <span id="vis-glitch-val">0.5</span>
-                  <input id="vis-glitch" type="range" min="0.0" max="2.0" step="0.1" value="0.5" />
-                </label>
-                <label class="check-label">
-                  <input id="vis-auto-orbit" type="checkbox" checked />
-                  Auto-Orbit
-                </label>
-              </div>
-            </div>
-
-            <div class="drawer-col">
-              <div class="drawer-title">ROUTAGE AUDIO → ZONES 3D</div>
-              <div class="drawer-grid">
-                <label class="vis-ctrl">
-                  Noyau / Onde
-                  <select id="route-core">
-                    <option value="subBass" selected>Sub-Bass (20–120 Hz)</option>
-                    <option value="lowMid">Low-Mid (120–500 Hz)</option>
-                    <option value="highMid">High-Mid (0.5–3 kHz)</option>
-                    <option value="air">Air (3–14 kHz)</option>
-                    <option value="transient">Transitoires</option>
-                    <option value="rms">RMS Global</option>
-                    <option value="off">Off (Fixe)</option>
-                  </select>
-                </label>
-                <label class="vis-ctrl">
-                  Anneaux / Strates
-                  <select id="route-structure">
-                    <option value="subBass">Sub-Bass (20–120 Hz)</option>
-                    <option value="lowMid" selected>Low-Mid (120–500 Hz)</option>
-                    <option value="highMid">High-Mid (0.5–3 kHz)</option>
-                    <option value="air">Air (3–14 kHz)</option>
-                    <option value="transient">Transitoires</option>
-                    <option value="rms">RMS Global</option>
-                    <option value="off">Off (Fixe)</option>
-                  </select>
-                </label>
-                <label class="vis-ctrl">
-                  Éclats / Glitch
-                  <select id="route-glow">
-                    <option value="subBass">Sub-Bass (20–120 Hz)</option>
-                    <option value="lowMid">Low-Mid (120–500 Hz)</option>
-                    <option value="highMid">High-Mid (0.5–3 kHz)</option>
-                    <option value="air">Air (3–14 kHz)</option>
-                    <option value="transient" selected>Transitoires</option>
-                    <option value="rms">RMS Global</option>
-                    <option value="off">Off (Fixe)</option>
-                  </select>
-                </label>
-                <label class="vis-ctrl">
-                  Détails / Particules
-                  <select id="route-detail">
-                    <option value="subBass">Sub-Bass (20–120 Hz)</option>
-                    <option value="lowMid">Low-Mid (120–500 Hz)</option>
-                    <option value="highMid">High-Mid (0.5–3 kHz)</option>
-                    <option value="air" selected>Air (3–14 kHz)</option>
-                    <option value="transient">Transitoires</option>
-                    <option value="rms">RMS Global</option>
-                    <option value="off">Off (Fixe)</option>
-                  </select>
-                </label>
-              </div>
-            </div>
+          <div class="arch-grid" data-reveal-group>
+            <article class="arch-card" data-reveal-item>
+              <h3>HybridDspEngine</h3>
+              <p>
+                Sub PolyBLEP, bruits blanc/rose/brun, Karplus-Strong à interpolation linéaire, FM
+                2-opérateurs, filtre SVF ZDF Cytomic, `DcBlocker` stéréo, `TapeDegradation`, reverb
+                FDN 4×4 `FREEZE` et limiteur `-0.3 dBFS`.
+              </p>
+            </article>
+            <article class="arch-card" data-reveal-item>
+              <h3>Symbiose 3D GLSL</h3>
+              <p>
+                Extraction spectrale linéaire (`getFloatFrequencyData`), routage configurable par
+                bandes vers 3 scènes WebGL (`Industrial Resonance`, `Digital Corruption`, `Sonic Matter`)
+                et rétrogradation adaptative du palier qualité.
+              </p>
+            </article>
+            <article class="arch-card" data-reveal-item>
+              <h3>Fiabilité &amp; Sécurité</h3>
+              <p>
+                Architecture acyclique, zéro `Math.random()` dans le DSP, validation stricte des
+                presets (≤ 64 Ko, rejet prototype pollution), `PatchController` idempotent et
+                suite de 62 tests Vitest.
+              </p>
+            </article>
           </div>
+        </div>
+      </section>
 
-          <div id="seq-drawer" class="seq-drawer" hidden></div>
-
-          <div class="stage-bottom-dock">
-            <div class="meter-track" aria-hidden="true">
-              <div id="rms-meter" class="meter-fill"></div>
-              <div id="peak-hold" class="meter-peak"></div>
-            </div>
-            <div class="vis-controls">
-              <label class="vis-ctrl">
-                Comportement
-                <select id="vis-proto">
-                  <option value="auto" selected>Auto (par famille)</option>
-                  <option value="proto-a">A — Industrial Resonance</option>
-                  <option value="proto-b">B — Digital Corruption</option>
-                  <option value="proto-c">C — Sonic Matter</option>
-                </select>
-              </label>
-              <label class="vis-ctrl">
-                Qualité
-                <select id="vis-quality">
-                  <option value="ultra">Ultra</option>
-                  <option value="high" selected>High</option>
-                  <option value="medium">Medium</option>
-                  <option value="low">Low</option>
-                  <option value="off">Off (Audio only)</option>
-                </select>
-              </label>
-              <label class="vis-ctrl lab-only">
-                Sensibilité <span id="vis-sens-val">1.0</span>
-                <input id="vis-sens" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
-              </label>
-              <label class="vis-ctrl lab-only">
-                Déplacement <span id="vis-disp-val">1.0</span>
-                <input id="vis-disp" type="range" min="0.2" max="2.0" step="0.1" value="1.0" />
-              </label>
-              <button id="btn-cam-mode" class="btn" type="button" aria-pressed="false">Souris : Orbite</button>
-              <button id="btn-vis-drawer" class="btn" type="button" aria-expanded="false">Cadrage &amp; Routage</button>
-              <button id="btn-seq-drawer" class="btn" type="button" aria-expanded="false">SEQ</button>
-              <button id="btn-focus-3d" class="btn" type="button" aria-pressed="false">Focus 3D</button>
-              <button id="btn-reset-cam" class="btn" type="button">Réinit. cam</button>
-            </div>
+      <!-- 06 // FINAL CTA -->
+      <section class="section final-cta" data-reveal="fade-up">
+        <div class="container final-cta-inner">
+          <div>
+            <span class="section-index">05 // PRÊT À SCULPTER</span>
+            <h2>Entrez dans le laboratoire.</h2>
+            <p>Aucune installation requise : tout s'exécute localement dans votre navigateur.</p>
           </div>
-        </main>
+          <a class="cta-btn primary lg" data-magnetic="0.18" href="./app.html">
+            Lancer NoiseLab →
+          </a>
+        </div>
+      </section>
+    </main>
 
-        <!-- RACK DROIT : SOUND DESIGN MACROS & ADVANCED DSP -->
-        <div id="splitter-right" class="splitter" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Redimensionner panneau droit"></div>
-
-        <aside id="rack-right" class="rack rack-right" aria-label="Paramètres sonores et DSP">
-          <section class="module" data-module-id="sound">
-            <div class="module-head">
-              <h2 class="module-tag">05 // SOUND DESIGN (ROTARY)</h2>
-              <span class="drag-handle" tabindex="0" role="button" aria-label="Déplacer le module (flèches Haut ou Bas)" title="Glisser ou flèches Haut/Bas pour déplacer ce module">⋮⋮</span>
-            </div>
-            <div id="knobs-grid" class="knobs-grid"></div>
-          </section>
-
-          <details id="granular-details" class="module adv-details" data-module-id="granular">
-            <summary>05b // GRANULAR SAMPLER <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span></summary>
-            <div id="granular-container" class="stack"></div>
-          </details>
-
-          <details id="adv-details" class="module adv-details lab-only" data-module-id="advanced" open>
-            <summary>06 // ADVANCED DSP <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span></summary>
-            <div id="advanced-container" class="adv-grid"></div>
-          </details>
-        </aside>
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>NL-01 // NOISELAB · Licence MIT</span>
+        <div class="footer-links">
+          <a href="./app.html">Instrument</a>
+          <a href="https://github.com/Tangozozo/Noiselab" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/Tangozozo/Noiselab/blob/master/docs/USER_GUIDE.md" rel="noopener noreferrer">Manuel</a>
+        </div>
       </div>
-    </div>
-    <script type="module" src="/src/main.ts"></script>
+    </footer>
+
+    <script type="module" src="/src/landing/main.ts"></script>
   </body>
 </html>

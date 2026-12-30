@@ -56,7 +56,7 @@ export class ScopeCanvas {
   private drawModeBadge(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = '#8e98a8';
     ctx.font = '9px monospace';
-    ctx.fillText(this.mode === 'spec' ? 'SPEC LOG' : 'WAVE', 4, 10);
+    ctx.fillText(this.mode === 'spec' ? 'SPEC LOG ⇄' : 'WAVE ⇄', 4, 10);
   }
 
   drawFromAnalyser(analyser: AnalyserNode | null, isPlaying: boolean): void {

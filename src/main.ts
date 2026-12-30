@@ -47,6 +47,10 @@ const statusPill = document.getElementById('status-pill') as HTMLSpanElement;
 const engineLed = document.getElementById('engine-led') as HTMLSpanElement;
 const rmsMeter = document.getElementById('rms-meter') as HTMLDivElement;
 const peakHoldEl = document.getElementById('peak-hold') as HTMLDivElement;
+const telRmsEl = document.getElementById('tel-rms') as HTMLSpanElement;
+const telPeakEl = document.getElementById('tel-peak') as HTMLSpanElement;
+const telFilterEl = document.getElementById('tel-filter') as HTMLSpanElement;
+const telDriveEl = document.getElementById('tel-drive') as HTMLSpanElement;
 const metricsOut = document.getElementById('metrics-out') as HTMLPreElement;
 const advContainer = document.getElementById('advanced-container') as HTMLDivElement;
 const granularContainer = document.getElementById('granular-container') as HTMLDivElement;
@@ -120,6 +124,7 @@ const advancedPanel = new AdvancedPanel(
   initialPatch,
   (nextPatch) => {
     const updated = patchCtrl.applyAdvancedEdit(nextPatch, false);
+    presetsPanel.markModified();
     syncMacroKnobsFromPatch(updated);
     granularPanel.syncFromPatch(updated);
     audioEngine.updatePatch(updated);
@@ -136,6 +141,7 @@ const granularPanel = new GranularPanel(granularContainer, {
   initialPatch,
   onPatchLive: (nextPatch) => {
     const updated = patchCtrl.applyAdvancedEdit(nextPatch, false);
+    presetsPanel.markModified();
     advancedPanel.syncFromPatch(updated);
     audioEngine.updatePatch(updated);
     if (audioEngine.getState().status !== 'running') updateStatusUI();
@@ -335,6 +341,10 @@ function updateStatusUI(liveRms = 0, livePeak = 0): void {
 
   const rmsDb = liveRms > 1e-6 ? 20 * Math.log10(liveRms) : -90;
   const peakDb = livePeak > 1e-6 ? 20 * Math.log10(livePeak) : -90;
+  telRmsEl.textContent = `RMS ${rmsDb.toFixed(1)} dB`;
+  telPeakEl.textContent = `PEAK ${peakDb.toFixed(1)} dB`;
+  telFilterEl.textContent = `${p.filterMode.toUpperCase()} ${p.cutoffHz.toFixed(0)} Hz`;
+  telDriveEl.textContent = `DRV ${p.drive.toFixed(1)}x`;
   metricsOut.textContent = [
     `Famille : ${p.family} | Seed: "${p.seed}"`,
     `Mode    : mod=${p.modMode} | filter=${p.filterMode.toUpperCase()} (${p.cutoffHz.toFixed(0)} Hz, Q=${p.resonanceQ.toFixed(1)})`,
@@ -376,6 +386,7 @@ function startMeterLoop(): void {
 
 function pushMacroChangesLive(): void {
   const next = patchCtrl.applyMacrosLive(readMacros());
+  presetsPanel.markModified();
   advancedPanel.syncFromPatch(next);
   granularPanel.syncFromPatch(next);
   audioEngine.updatePatch(next);
@@ -427,8 +438,21 @@ btnStop.addEventListener('click', () => void togglePlayback());
 
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'Space') return;
-  const tag = (e.target as HTMLElement | null)?.tagName;
-  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+  const target = e.target as HTMLElement | null;
+  const tag = target?.tagName;
+  const role = target?.getAttribute('role');
+  if (
+    tag === 'INPUT' ||
+    tag === 'SELECT' ||
+    tag === 'TEXTAREA' ||
+    tag === 'BUTTON' ||
+    tag === 'SUMMARY' ||
+    tag === 'A' ||
+    role === 'button' ||
+    role === 'slider'
+  ) {
+    return;
+  }
   e.preventDefault();
   void togglePlayback();
 });

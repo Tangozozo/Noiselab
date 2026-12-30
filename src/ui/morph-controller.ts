@@ -17,20 +17,24 @@ export class MorphController {
   private readonly btnB = document.getElementById('btn-morph-b') as HTMLButtonElement;
   private readonly slider = document.getElementById('morph-slider') as HTMLInputElement;
   private readonly valEl = document.getElementById('morph-val') as HTMLSpanElement;
+  private readonly slotsEl = document.getElementById('morph-slots') as HTMLDivElement | null;
 
   constructor(private readonly deps: MorphControllerDeps) {
     this.slotA = { ...deps.initialPatch };
     this.slotB = { ...deps.initialSlotB };
+    this.renderSlots();
 
     this.btnA.addEventListener('click', () => {
       this.slotA = { ...deps.getCurrentPatch() };
       this.btnA.classList.add('accent');
+      this.renderSlots();
       deps.onStatus(`Slot A capturé (${this.slotA.family}).`);
     });
 
     this.btnB.addEventListener('click', () => {
       this.slotB = { ...deps.getCurrentPatch() };
       this.btnB.classList.add('accent');
+      this.renderSlots();
       deps.onStatus(`Slot B capturé (${this.slotB.family}).`);
     });
 
@@ -52,5 +56,10 @@ export class MorphController {
     const pctA = 100 - pctB;
     this.valEl.textContent = pctB === 0 ? 'A 100%' : pctA === 0 ? 'B 100%' : `A${pctA}/B${pctB}`;
     this.deps.onMorphedLive(morphPatches(this.slotA, this.slotB, clamped));
+  }
+
+  private renderSlots(): void {
+    if (!this.slotsEl) return;
+    this.slotsEl.textContent = `A: ${this.slotA.family} · B: ${this.slotB.family}`;
   }
 }

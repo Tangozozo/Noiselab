@@ -30,6 +30,8 @@ export class PresetsPanel {
   private readonly statusEl = document.getElementById('preset-status') as HTMLParagraphElement;
   private deleteConfirmName: string | null = null;
   private deleteConfirmTimer: number | null = null;
+  private activePresetName: string | null = null;
+  private isModified = false;
 
   constructor(private readonly deps: PresetsPanelDeps) {
     for (const fp of FACTORY_PRESETS) {
@@ -47,7 +49,7 @@ export class PresetsPanel {
       this.deps.onLoadPatch(found.patch);
       this.listSelect.value = `factory:${found.name}`;
       this.syncDeleteState();
-      this.setStatus(`Preset d'usine "${found.name}" chargé.`);
+      this.setLoadedPreset(found.name, `Preset d'usine "${found.name}" chargé.`);
     });
 
     this.listSelect.addEventListener('change', () => this.syncDeleteState());
@@ -67,7 +69,7 @@ export class PresetsPanel {
       }
       if (savePresetToStorage(check.preset)) {
         this.refreshList(`user:${check.preset.name}`);
-        this.setStatus(`Preset "${check.preset.name}" sauvegardé.`);
+        this.setLoadedPreset(check.preset.name, `Preset "${check.preset.name}" sauvegardé.`);
         this.presetNameInput.value = '';
       } else {
         this.setStatus('Impossible de sauvegarder (stockage local plein).');
@@ -82,7 +84,7 @@ export class PresetsPanel {
         if (!found) return;
         this.factoryQuickSelect.value = found.name;
         this.deps.onLoadPatch(found.patch);
-        this.setStatus(`Preset d'usine "${found.name}" chargé.`);
+        this.setLoadedPreset(found.name, `Preset d'usine "${found.name}" chargé.`);
         return;
       }
       const uName = selected.startsWith('user:') ? selected.slice('user:'.length) : selected;
@@ -92,7 +94,7 @@ export class PresetsPanel {
         return;
       }
       this.deps.onLoadPatch(found.patch);
-      this.setStatus(`Preset "${found.name}" chargé.`);
+      this.setLoadedPreset(found.name, `Preset "${found.name}" chargé.`);
     });
 
     this.btnDel.addEventListener('click', () => {
@@ -142,7 +144,7 @@ export class PresetsPanel {
       savePresetToStorage(res.preset);
       this.refreshList(`user:${res.preset.name}`);
       this.deps.onLoadPatch(res.preset.patch);
-      this.setStatus(`Preset "${res.preset.name}" importé et activé.`);
+      this.setLoadedPreset(res.preset.name, `Preset "${res.preset.name}" importé et activé.`);
     });
 
     this.refreshList();
@@ -150,6 +152,23 @@ export class PresetsPanel {
 
   setStatus(text: string): void {
     this.statusEl.textContent = text;
+  }
+
+  setLoadedPreset(name: string, statusText: string): void {
+    this.activePresetName = name;
+    this.isModified = false;
+    this.statusEl.textContent = statusText;
+  }
+
+  markModified(): void {
+    if (!this.activePresetName || this.isModified) return;
+    this.isModified = true;
+    this.statusEl.textContent = `● ${this.activePresetName} (modifié)`;
+  }
+
+  clearLoadedPreset(): void {
+    this.activePresetName = null;
+    this.isModified = false;
   }
 
   setPresetNameInput(name: string): void {
