@@ -69,6 +69,7 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
   private activeRec: RecPair | null = null;
   private recOffset = 0;
   private recording = false;
+  private droppedSamples = 0;
 
   constructor() {
     super();
@@ -91,10 +92,14 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
       } else if (msg.type === 'record') {
         if (!msg.recording && this.recording) {
           this.flushRecording();
+          if (this.droppedSamples > 0) {
+            this.port.postMessage({ type: 'record-dropped', droppedSamples: this.droppedSamples });
+          }
         }
         this.recording = msg.recording;
         if (msg.recording) {
           this.recOffset = 0;
+          this.droppedSamples = 0;
         }
       } else if (msg.type === 'recycle') {
         if (
@@ -120,7 +125,7 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
     this.recOffset = 0;
     this.activeRec = this.recPool.pop() ?? null;
     this.port.postMessage(
-      { type: 'record-chunk', left, right, length },
+      { type: 'record-chunk', left, right, length, droppedSamples: this.droppedSamples },
       [left.buffer as ArrayBuffer, right.buffer as ArrayBuffer],
     );
   }
@@ -134,15 +139,22 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
 
     this.engine.processBlock(outL, outR);
 
-    if (this.recording && this.activeRec) {
+    if (this.recording) {
       const len = outL.length;
-      for (let i = 0; i < len; i++) {
-        if (!this.activeRec) break;
-        this.activeRec.left[this.recOffset] = outL[i] ?? 0;
-        this.activeRec.right[this.recOffset] = outR[i] ?? 0;
-        this.recOffset++;
-        if (this.recOffset >= REC_CHUNK_SIZE) {
-          this.flushRecording();
+      if (!this.activeRec) {
+        this.droppedSamples += len;
+      } else {
+        for (let i = 0; i < len; i++) {
+          if (!this.activeRec) {
+            this.droppedSamples += len - i;
+            break;
+          }
+          this.activeRec.left[this.recOffset] = outL[i] ?? 0;
+          this.activeRec.right[this.recOffset] = outR[i] ?? 0;
+          this.recOffset++;
+          if (this.recOffset >= REC_CHUNK_SIZE) {
+            this.flushRecording();
+          }
         }
       }
     }

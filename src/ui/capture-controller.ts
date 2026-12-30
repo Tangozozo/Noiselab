@@ -46,6 +46,9 @@ export class CaptureController {
     deps.audioEngine.setRecordChunkListener((left, right) => {
       this.liveAudioRecorder.pushChunk(left, right);
     });
+    deps.audioEngine.setRecordDroppedListener((count) => {
+      this.liveAudioRecorder.setDroppedSamples(count);
+    });
 
     this.btnExport.addEventListener('click', () => void this.runOfflineExport());
     this.btnRecWav.addEventListener('click', () => void this.toggleRecWav());
@@ -143,6 +146,12 @@ export class CaptureController {
       downloadBlob(
         new Blob([res.wavBytes.buffer as ArrayBuffer], { type: 'audio/wav' }),
         `noiselab-live-${stamp}${suffix}.wav`,
+      );
+    }
+    if (res.droppedSamples > 0) {
+      const lostSec = (res.droppedSamples / res.sampleRate).toFixed(2);
+      this.deps.onError(
+        `Attention : ${res.droppedSamples} échantillons perdus (~${lostSec}s) pendant REC WAV (thread principal saturé).`,
       );
     }
   }

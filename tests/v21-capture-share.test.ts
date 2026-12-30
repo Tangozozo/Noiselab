@@ -98,6 +98,20 @@ describe('V2.1 — LiveAudioRecorder', () => {
     const res = rec.stop('pcm16');
     expect(res.sampleCount).toBe(2400);
   });
+
+  it('tracks droppedSamples and resets on next start()', () => {
+    const rec = new LiveAudioRecorder(10);
+    rec.start(48000);
+    rec.pushChunk(new Float32Array(1200), new Float32Array(1200));
+    rec.setDroppedSamples(8192);
+    expect(rec.getDroppedSamples()).toBe(8192);
+
+    const res = rec.stop('pcm16');
+    expect(res.droppedSamples).toBe(8192);
+
+    rec.start(48000);
+    expect(rec.getDroppedSamples()).toBe(0);
+  });
 });
 
 describe('V2.1 — Share URL Hash (NL-015)', () => {

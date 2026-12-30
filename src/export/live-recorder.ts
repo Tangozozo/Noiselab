@@ -7,12 +7,14 @@ export interface LiveAudioRecordResult {
   sampleRate: number;
   format: WavSampleFormat;
   sampleCount: number;
+  droppedSamples: number;
 }
 
 export class LiveAudioRecorder {
   private chunksL: Float32Array[] = [];
   private chunksR: Float32Array[] = [];
   private totalSamples = 0;
+  private droppedSamples = 0;
   private sampleRate = 48000;
   private recording = false;
   private readonly maxDurationSec: number;
@@ -27,8 +29,19 @@ export class LiveAudioRecorder {
     this.chunksL = [];
     this.chunksR = [];
     this.totalSamples = 0;
+    this.droppedSamples = 0;
     this.sampleRate = sampleRate;
     this.recording = true;
+  }
+
+  setDroppedSamples(count: number): void {
+    if (count > this.droppedSamples) {
+      this.droppedSamples = count;
+    }
+  }
+
+  getDroppedSamples(): number {
+    return this.droppedSamples;
   }
 
   pushChunk(left: Float32Array, right: Float32Array): void {
@@ -75,8 +88,10 @@ export class LiveAudioRecorder {
 
     const wavBytes = encodeWavChannels(fullL, fullR, this.sampleRate, format);
     const sampleCount = this.totalSamples;
+    const droppedSamples = this.droppedSamples;
     const durationSec = this.sampleRate > 0 ? sampleCount / this.sampleRate : 0;
     this.totalSamples = 0;
+    this.droppedSamples = 0;
 
     return {
       wavBytes,
@@ -84,6 +99,7 @@ export class LiveAudioRecorder {
       sampleRate: this.sampleRate,
       format,
       sampleCount,
+      droppedSamples,
     };
   }
 

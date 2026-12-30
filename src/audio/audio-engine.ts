@@ -7,6 +7,7 @@ export class AudioEngine implements AudioEnginePort {
   private analyser: AnalyserNode | null = null;
   private mediaDest: MediaStreamAudioDestinationNode | null = null;
   private onRecordChunk: ((left: Float32Array, right: Float32Array) => void) | null = null;
+  private onRecordDropped: ((droppedSamples: number) => void) | null = null;
   private status: AudioEngineState['status'] = 'idle';
   private errorMessage: string | undefined;
   private opId = 0;
@@ -43,16 +44,22 @@ export class AudioEngine implements AudioEnginePort {
             left?: Float32Array;
             right?: Float32Array;
             length?: number;
+            droppedSamples?: number;
           } | null;
           if (data?.type === 'record-chunk' && data.left && data.right) {
             const count = data.length ?? data.left.length;
             if (this.onRecordChunk && count > 0) {
               this.onRecordChunk(data.left.slice(0, count), data.right.slice(0, count));
             }
+            if (typeof data.droppedSamples === 'number' && data.droppedSamples > 0) {
+              this.onRecordDropped?.(data.droppedSamples);
+            }
             this.workletNode?.port.postMessage(
               { type: 'recycle', left: data.left, right: data.right },
               [data.left.buffer as ArrayBuffer, data.right.buffer as ArrayBuffer],
             );
+          } else if (data?.type === 'record-dropped' && typeof data.droppedSamples === 'number' && data.droppedSamples > 0) {
+            this.onRecordDropped?.(data.droppedSamples);
           }
         };
       }
@@ -113,6 +120,10 @@ export class AudioEngine implements AudioEnginePort {
     this.onRecordChunk = cb;
   }
 
+  setRecordDroppedListener(cb: ((droppedSamples: number) => void) | null): void {
+    this.onRecordDropped = cb;
+  }
+
   getAudioStream(): MediaStream | null {
     return this.mediaDest?.stream ?? null;
   }
@@ -128,6 +139,7 @@ export class AudioEngine implements AudioEnginePort {
     this.analyser = null;
     this.mediaDest = null;
     this.onRecordChunk = null;
+    this.onRecordDropped = null;
     this.ctx = null;
     this.status = 'idle';
   }
