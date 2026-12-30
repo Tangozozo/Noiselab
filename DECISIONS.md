@@ -43,3 +43,28 @@
 - **Statut** : Validée (Phase 4)
 - **Décision** : Tout preset importé est limité à 64 Ko, parsé via `JSON.parse` dans un `try/catch`, validé par une liste blanche stricte de champs et de types (rejet des valeurs `NaN`, `Infinity`, chaînes surdimensionnées, clés inconnues ou prototype pollution), sans aucune exécution dynamique.
 - **Conséquences** : Surface d'attaque minimale sur le partage de fichiers `.noiselab.json` et URLs.
+
+## ADR-008 — SVF ZDF Cytomic & `DcBlocker` stéréo (V2.0)
+- **Statut** : Validée (Overhaul V2)
+- **Décision** : Remplacer le filtre Chamberlin par un SVF Zero-Delay Feedback (Andrew Simper) et insérer un `DcBlocker` (`R = 0.995`) stéréo après la saturation asymétrique, ainsi qu'une interpolation linéaire fractionnaire sur le delay et Karplus-Strong.
+- **Conséquences** : Stabilité totale jusqu'à Nyquist et `Q = 16`, suppression de la dérive DC en feedback et suppression du *zipper noise*.
+
+## ADR-009 — `PatchController` immuable & `reseed()` zéro allocation (V2.0)
+- **Statut** : Validée (Overhaul V2)
+- **Décision** : Séparer `basePatch` immuable et `currentPatch` dans `PatchController` afin de rendre `applyMacros()` strictement idempotent, et implémenter `HybridDspEngine.reseed()` en place (sans allocation).
+- **Conséquences** : Aucune dérive cumulative des paramètres lors des mouvements de macros et alignement déterministe temps réel ↔ export offline.
+
+## ADR-010 — Capture Live WAV / WebM & Export 32-bit Float (V2.1)
+- **Statut** : Validée (V2.1)
+- **Décision** : Transférer des buffers pré-alloués de `4096` samples depuis l'`AudioWorklet` vers `LiveAudioRecorder` (plafond `300 s`), combiner `canvas.captureStream()` + `MediaStreamAudioDestinationNode` via `MediaRecorder` WebM, et supporter IEEE 32-bit Float (`tag 3`) dans `wav-exporter.ts`.
+- **Conséquences** : Enregistrement fidèle des performances live sans dépendance externe (`ffmpeg`).
+
+## ADR-011 — Reverb FDN 4×4 + `Freeze`, Morph A ↔ B & Web MIDI (V2.2)
+- **Statut** : Validée (V2.2)
+- **Décision** : Implémenter `DarkFdnReverb` (4 lignes premières, matrice Hadamard, mode `Freeze` sans allocation), conserver l'identité `(family, seed)` de `A` dans `morphPatches()` pour éviter tout `reseed()` en cours de sweep, et hydrater automatiquement les anciens presets V1 dépourvus des champs `reverb*`.
+- **Conséquences** : Nappes infinies stables, crossfading continu sans clic et rétrocompatibilité totale des presets V1.
+
+## ADR-012 — 12 Factory Presets lecture seule & Déploiement GitHub Pages (V2.3)
+- **Statut** : Validée (V2.3)
+- **Décision** : Générer 12 presets d'usine déterministes validés par `validatePresetJson()`, les isoler dans un `<optgroup>` protégé contre la suppression, et configurer Vite (`base: './'`, `worker: { format: 'es' }`) avec GitHub Actions.
+- **Conséquences** : Instrument immédiatement jouable dès le premier chargement et déployable sans serveur.

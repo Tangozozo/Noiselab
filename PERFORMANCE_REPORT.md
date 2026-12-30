@@ -1,24 +1,50 @@
-# NoiseLab — Rapport de Performance (`PERFORMANCE_REPORT.md`)
+<div align="center">
 
-> Toutes les valeurs ci-dessous proviennent de mesures réelles (Node v24.22.0 / Vitest + Chromium via Vite preview build de production).
+[⬅ Portail Documentation](docs/README.md) · [README](../README.md) · [Tests](TEST_REPORT.md) · [Visualisation 3D](VISUALIZATION_DESIGN.md)
 
-## 1. Performance DSP (rendu offline 5 s @ 48 kHz stéréo)
-- `proto-a-subtractive` : **48.02 ms** (**0.96 %** du temps réel).
-- `proto-b-industrial` : **82.51 ms** (**1.65 %** du temps réel).
-- `proto-c-experimental` : **79.43 ms** (**1.59 %** du temps réel).
-- Expérience `Lorenz` vs `Sample & Hold` (3 s @ 48 kHz, moyenne 10 seeds) : **15.40 ms** vs **14.10 ms**.
-- **Optimisation temps réel post-audit** : suppression des allocations d'objets `{ x, y, z }` par échantillon dans `LorenzModulator.step()` et du tableau temporaire dans `HybridDspEngine` (zéro allocation dans `processBlock()`).
+</div>
 
-## 2. Performance Graphique 3D (Three.js + GLSL, Chromium)
-Mesures relevées dans `#vis-telemetry` sous audio `AudioWorklet` actif (`48 kHz`) :
-- **`proto-a` (Industrial Resonance)** : **5 draw calls**, 180–320 geom (`LOW`/`MEDIUM`), **0.2 ms** CPU submit, **24–87 FPS** (87 FPS stabilisé hors charge script).
-- **`proto-b` (Digital Corruption)** : **1 draw call** (`InstancedMesh`), 768 geom (`LOW`), **0.1–0.3 ms** CPU submit, **28–87 FPS**.
-- **`proto-c` (Sonic Matter)** : **2 draw calls**, 500 geom (`LOW`), **0.1–0.2 ms** CPU submit, **26–89 FPS**.
-- **Observation** : en environnement headless/automatisé, la dégradation adaptative a basculé `HIGH → MEDIUM → LOW` lorsque le navigateur descendait sous 30 FPS durant l'exécution de scripts E2E.
+# NoiseLab — Rapport de Performance (`V2.3`)
 
-## 3. Taille du build de production (`vite build`)
-- `dist/index.html` : `9.31 kB` (`2.51 kB` gzip)
-- `dist/assets/noiselab-worklet-*.js` : `11.85 kB` (chunk dédié `AudioWorklet`)
-- `dist/assets/index-*.css` : `5.73 kB` (`1.66 kB` gzip)
-- `dist/assets/index-*.js` : `62.57 kB` (`21.00 kB` gzip)
-- `dist/assets/three-*.js` : `540.76 kB` (`134.40 kB` gzip, chunk isolé)
+<div align="center">
+  <img src="docs/assets/benchmarks-chart.svg" alt="Benchmarks DSP, 3D Ultra et Bundles dist/" width="100%" />
+</div>
+
+Toutes les métriques ci-dessous proviennent de mesures réelles exécutées sur le dépôt (`npm run bench` sous Node.js v24.22.0, `npm run build`, et Chromium `1440×900` sur `http://localhost:4173/`).
+
+---
+
+## 1. Benchmarks DSP (`npm run bench` — 5 s @ 48 kHz)
+
+| Prototype / Modulateur | Temps moyen (5 s audio) | Ratio Temps Réel | RMS / Peak | Clics / NaN / Inf | Hash déterministe |
+|---|---:|---:|---:|---:|---|
+| `proto-a-subtractive` | `59.02 ms` | `1.18 % RT` | `-6.08 / -3.98 dBFS` | `0 / 0 / 0` | `ad6be58a` |
+| `proto-b-industrial` | `107.35 ms` | `2.15 % RT` | `-6.41 / -3.38 dBFS` | `0 / 0 / 0` | `7b22ef98` |
+| `proto-c-experimental` | `102.83 ms` | `2.06 % RT` | `-6.27 / -3.92 dBFS` | `0 / 0 / 0` | `02f846a9` |
+| `chaos-lorenz` (5 seeds) | `20.82 ms` | — | — | `0 / 0 / 0` | Vérifié |
+| `random-sh` (5 seeds) | `16.95 ms` | — | — | `0 / 0 / 0` | Vérifié |
+
+---
+
+## 2. Rendu 3D WebGL / GLSL (Chromium `1440×900`, palier `Ultra`)
+
+| Prototype | FPS mesuré | Soumission CPU frame | Draw calls GPU | Géométrie |
+|---|---:|---:|---:|---|
+| `proto-a` (`Industrial Resonance`) | `144 FPS` | `0.3 ms` | `5` calls | `3312` triangles |
+| `proto-b` (`Digital Corruption`) | `143 FPS` | `0.2 ms` | `1` call | `3072` triangles |
+| `proto-c` (`Sonic Matter`) | `145 FPS` | `0.3 ms` | `2` calls | `4096` particules |
+
+*Note : la télémétrie affiche explicitement le temps de soumission CPU (`CPU X.Xms`) et non un temps GPU estimé.*
+
+---
+
+## 3. Taille des artefacts de production (`dist/` — V2.3)
+
+| Fichier | Taille brute | Taille gzip | Rôle |
+|---|---:|---:|---|
+| `dist/index.html` | `18.68 kB` | `4.28 kB` | Shell HTML + favicon SVG inline |
+| `dist/assets/index-*.css` | `10.38 kB` | `2.93 kB` | Thème laboratoire `NL-01` |
+| `dist/assets/index-*.js` | `108.48 kB` | `34.83 kB` | Application UI + moteurs TS |
+| `dist/assets/noiselab-worklet-*.js` | `16.41 kB` | — | `AudioWorkletProcessor` DSP temps réel |
+| `dist/assets/wav-export-worker-*.js` | `19.65 kB` | — | Export WAV asynchrone (PCM16 & Float32) |
+| `dist/assets/three-*.js` | `540.76 kB` | `134.40 kB` | Chunk Three.js isolé |

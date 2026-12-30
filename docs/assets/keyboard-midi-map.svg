@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="NoiseLab PC Keyboard & Web MIDI CC Mapping">
+  <rect width="1200" height="360" fill="#050608" />
+  <rect x="12" y="12" width="1176" height="336" fill="none" stroke="#323a49" stroke-width="1.5" />
+
+  <text x="32" y="42" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="2.5" fill="#f97316" font-weight="700">
+    NL-01 // JEU CHROMATIQUE CLAVIER PC (KB) &amp; MAPPING WEB MIDI CC
+  </text>
+
+  <!-- Left: 2-Octave Keyboard -->
+  <rect x="32" y="64" width="680" height="264" fill="#0c0e12" stroke="#323a49" stroke-width="1.2" />
+  <text x="50" y="90" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#e5eaf2" font-weight="700">CLAVIER PC CHROMATIQUE (KeyboardEvent.code · AZERTY/QWERTY)</text>
+  <text x="50" y="108" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">Octave - / + : [ et ] (-1 à +2) · Espace : Play / Stop</text>
+
+  <!-- Lower Octave Label -->
+  <text x="50" y="142" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#f97316">OCTAVE 1 (C2–B2)</text>
+  <!-- White keys row 1 (7 keys) -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle">
+    <rect x="50" y="150" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="71" y="196" fill="#e5eaf2">Z</text><text x="71" y="170" font-size="9" fill="#8e98a8">C2</text>
+    <rect x="94" y="150" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="115" y="196" fill="#e5eaf2">X</text><text x="115" y="170" font-size="9" fill="#8e98a8">D2</text>
+    <rect x="138" y="150" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="159" y="196" fill="#e5eaf2">C</text><text x="159" y="170" font-size="9" fill="#8e98a8">E2</text>
+    <rect x="182" y="150" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="203" y="196" fill="#e5eaf2">V</text><text x="203" y="170" font-size="9" fill="#8e98a8">F2</text>
+    <rect x="226" y="150" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="247" y="196" fill="#e5eaf2">B</text><text x="247" y="170" font-size="9" fill="#8e98a8">G2</text>
+    <rect x="270" y="150" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="291" y="196" fill="#e5eaf2">N</text><text x="291" y="170" font-size="9" fill="#8e98a8">A2</text>
+    <rect x="314" y="150" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="335" y="196" fill="#e5eaf2">M</text><text x="335" y="170" font-size="9" fill="#8e98a8">B2</text>
+    <!-- Black keys row 1 -->
+    <rect x="79" y="148" width="26" height="32" fill="#050608" stroke="#f97316" /><text x="92" y="168" font-size="10" fill="#f97316">S</text>
+    <rect x="123" y="148" width="26" height="32" fill="#050608" stroke="#f97316" /><text x="136" y="168" font-size="10" fill="#f97316">D</text>
+    <rect x="211" y="148" width="26" height="32" fill="#050608" stroke="#f97316" /><text x="224" y="168" font-size="10" fill="#f97316">G</text>
+    <rect x="255" y="148" width="26" height="32" fill="#050608" stroke="#f97316" /><text x="268" y="168" font-size="10" fill="#f97316">H</text>
+    <rect x="299" y="148" width="26" height="32" fill="#050608" stroke="#f97316" /><text x="312" y="168" font-size="10" fill="#f97316">J</text>
+  </g>
+
+  <!-- Upper Octave Label -->
+  <text x="50" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#38bdf8">OCTAVE 2 (C3–C4)</text>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" text-anchor="middle">
+    <rect x="50" y="246" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="71" y="292" fill="#e5eaf2">Q</text><text x="71" y="266" font-size="9" fill="#8e98a8">C3</text>
+    <rect x="94" y="246" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="115" y="292" fill="#e5eaf2">W</text><text x="115" y="266" font-size="9" fill="#8e98a8">D3</text>
+    <rect x="138" y="246" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="159" y="292" fill="#e5eaf2">E</text><text x="159" y="266" font-size="9" fill="#8e98a8">E3</text>
+    <rect x="182" y="246" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="203" y="292" fill="#e5eaf2">R</text><text x="203" y="266" font-size="9" fill="#8e98a8">F3</text>
+    <rect x="226" y="246" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="247" y="292" fill="#e5eaf2">T</text><text x="247" y="266" font-size="9" fill="#8e98a8">G3</text>
+    <rect x="270" y="246" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="291" y="292" fill="#e5eaf2">Y</text><text x="291" y="266" font-size="9" fill="#8e98a8">A3</text>
+    <rect x="314" y="246" width="42" height="58" fill="#12151b" stroke="#8e98a8" /><text x="335" y="292" fill="#e5eaf2">U</text><text x="335" y="266" font-size="9" fill="#8e98a8">B3</text>
+    <rect x="358" y="246" width="42" height="58" fill="#12151b" stroke="#38bdf8" /><text x="379" y="292" fill="#38bdf8">I</text><text x="379" y="266" font-size="9" fill="#38bdf8">C4</text>
+    <!-- Black keys row 2 -->
+    <rect x="79" y="244" width="26" height="32" fill="#050608" stroke="#38bdf8" /><text x="92" y="264" font-size="10" fill="#38bdf8">2</text>
+    <rect x="123" y="244" width="26" height="32" fill="#050608" stroke="#38bdf8" /><text x="136" y="264" font-size="10" fill="#38bdf8">3</text>
+    <rect x="211" y="244" width="26" height="32" fill="#050608" stroke="#38bdf8" /><text x="224" y="264" font-size="10" fill="#38bdf8">5</text>
+    <rect x="255" y="244" width="26" height="32" fill="#050608" stroke="#38bdf8" /><text x="268" y="264" font-size="10" fill="#38bdf8">6</text>
+    <rect x="299" y="244" width="26" height="32" fill="#050608" stroke="#38bdf8" /><text x="312" y="264" font-size="10" fill="#38bdf8">7</text>
+  </g>
+
+  <!-- Info box inside left panel -->
+  <rect x="424" y="150" width="268" height="154" fill="#12151b" stroke="#1f242e" />
+  <text x="440" y="176" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#22c55e" font-weight="700">WEB MIDI NOTE ON (0x90)</text>
+  <text x="440" y="198" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">f = 440 × 2^((note - 69) / 12)</text>
+  <text x="440" y="218" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">Plage appliquée : 24 – 440 Hz</text>
+  <text x="440" y="246" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#e5eaf2">• Ignoré dans les champs texte</text>
+  <text x="440" y="264" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#e5eaf2">• Ne pollue pas Undo/Redo</text>
+  <text x="440" y="282" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#e5eaf2">• Lissage anti-clic 20 ms</text>
+
+  <!-- Right: 6 Rotary Encoders MIDI CC -->
+  <rect x="732" y="64" width="436" height="264" fill="#0c0e12" stroke="#323a49" stroke-width="1.2" />
+  <text x="752" y="90" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#e5eaf2" font-weight="700">ENCODEURS &amp; MAPPING WEB MIDI (0xB0)</text>
+
+  <!-- 6 Knobs in 3x2 grid -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">
+    <!-- Row 1 -->
+    <circle cx="810" cy="152" r="24" fill="#12151b" stroke="#323a49" stroke-width="2" />
+    <path d="M 792 169 A 24 24 0 1 1 828 169" fill="none" stroke="#f97316" stroke-width="2.5" />
+    <line x1="810" y1="152" x2="810" y2="132" stroke="#e5eaf2" stroke-width="2" />
+    <text x="810" y="192" font-size="10" fill="#e5eaf2" font-weight="700">BASE FREQ</text>
+    <text x="810" y="206" font-size="9" fill="#f97316">CC 21</text>
+
+    <circle cx="950" cy="152" r="24" fill="#12151b" stroke="#323a49" stroke-width="2" />
+    <path d="M 932 169 A 24 24 0 1 1 968 169" fill="none" stroke="#f97316" stroke-width="2.5" />
+    <line x1="950" y1="152" x2="965" y2="139" stroke="#e5eaf2" stroke-width="2" />
+    <text x="950" y="192" font-size="10" fill="#e5eaf2" font-weight="700">TONE</text>
+    <text x="950" y="206" font-size="9" fill="#f97316">CC 74 / 22</text>
+
+    <circle cx="1090" cy="152" r="24" fill="#12151b" stroke="#323a49" stroke-width="2" />
+    <path d="M 1072 169 A 24 24 0 1 1 1108 169" fill="none" stroke="#f97316" stroke-width="2.5" />
+    <line x1="1090" y1="152" x2="1108" y2="152" stroke="#e5eaf2" stroke-width="2" />
+    <text x="1090" y="192" font-size="10" fill="#e5eaf2" font-weight="700">GRIT</text>
+    <text x="1090" y="206" font-size="9" fill="#f97316">CC 71 / 23</text>
+
+    <!-- Row 2 -->
+    <circle cx="810" cy="254" r="24" fill="#12151b" stroke="#323a49" stroke-width="2" />
+    <path d="M 792 271 A 24 24 0 1 1 828 271" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+    <line x1="810" y1="254" x2="795" y2="240" stroke="#e5eaf2" stroke-width="2" />
+    <text x="810" y="294" font-size="10" fill="#e5eaf2" font-weight="700">CHAOS</text>
+    <text x="810" y="308" font-size="9" fill="#38bdf8">CC 1 / 73 / 24</text>
+
+    <circle cx="950" cy="254" r="24" fill="#12151b" stroke="#323a49" stroke-width="2" />
+    <path d="M 932 271 A 24 24 0 1 1 968 271" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+    <line x1="950" y1="254" x2="964" y2="240" stroke="#e5eaf2" stroke-width="2" />
+    <text x="950" y="294" font-size="10" fill="#e5eaf2" font-weight="700">SPACE</text>
+    <text x="950" y="308" font-size="9" fill="#38bdf8">CC 91 / 25</text>
+
+    <circle cx="1090" cy="254" r="24" fill="#12151b" stroke="#323a49" stroke-width="2" />
+    <path d="M 1072 271 A 24 24 0 1 1 1108 271" fill="none" stroke="#22c55e" stroke-width="2.5" />
+    <line x1="1090" y1="254" x2="1106" y2="262" stroke="#e5eaf2" stroke-width="2" />
+    <text x="1090" y="294" font-size="10" fill="#e5eaf2" font-weight="700">MASTER</text>
+    <text x="1090" y="308" font-size="9" fill="#22c55e">CC 7 / 26</text>
+  </g>
+</svg>

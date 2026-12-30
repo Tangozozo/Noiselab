@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="NoiseLab — Procedural Audiovisual Instrument">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050608" />
+      <stop offset="55%" stop-color="#0c0e12" />
+      <stop offset="100%" stop-color="#050608" />
+    </linearGradient>
+    <linearGradient id="orange-glow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.05" />
+      <stop offset="50%" stop-color="#f97316" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0.05" />
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1f242e" stroke-width="0.75" opacity="0.55" />
+    </pattern>
+  </defs>
+
+  <!-- Obsidian chassis -->
+  <rect width="1280" height="360" fill="url(#bg-grad)" />
+  <rect width="1280" height="360" fill="url(#grid)" />
+
+  <!-- Machined frame -->
+  <rect x="16" y="16" width="1248" height="328" fill="none" stroke="#323a49" stroke-width="1.5" />
+  <rect x="24" y="24" width="1232" height="312" fill="none" stroke="#1f242e" stroke-width="1" />
+
+  <!-- Corner reticles -->
+  <path d="M 16 44 L 16 16 L 44 16" fill="none" stroke="#f97316" stroke-width="2.5" />
+  <path d="M 1236 16 L 1264 16 L 1264 44" fill="none" stroke="#f97316" stroke-width="2.5" />
+  <path d="M 16 316 L 16 344 L 44 344" fill="none" stroke="#f97316" stroke-width="2.5" />
+  <path d="M 1236 344 L 1264 344 L 1264 316" fill="none" stroke="#f97316" stroke-width="2.5" />
+
+  <!-- Background FDN / spectral waveform -->
+  <path d="M 40 230 Q 120 170 200 225 T 360 210 T 520 245 T 680 185 T 840 230 T 1000 195 T 1160 220 L 1240 215" fill="none" stroke="#323a49" stroke-width="1.5" />
+  <path d="M 40 215 Q 140 265 240 195 T 440 220 T 640 165 T 840 240 T 1040 180 T 1240 215" fill="none" stroke="url(#orange-glow)" stroke-width="2" />
+
+  <!-- Left technical bars (spectral telemetry motif) -->
+  <g fill="#f97316" opacity="0.85">
+    <rect x="64" y="270" width="8" height="32" />
+    <rect x="78" y="254" width="8" height="48" />
+    <rect x="92" y="262" width="8" height="40" />
+    <rect x="106" y="242" width="8" height="60" />
+    <rect x="120" y="266" width="8" height="36" />
+    <rect x="134" y="278" width="8" height="24" />
+  </g>
+  <g fill="#8e98a8" opacity="0.65">
+    <rect x="148" y="282" width="8" height="20" />
+    <rect x="162" y="286" width="8" height="16" />
+    <rect x="176" y="290" width="8" height="12" />
+  </g>
+
+  <!-- Right concentric resonance rings -->
+  <g transform="translate(1135, 175)" fill="none">
+    <circle r="76" stroke="#1f242e" stroke-width="1.5" />
+    <circle r="58" stroke="#323a49" stroke-width="1.5" stroke-dasharray="8 6" />
+    <circle r="40" stroke="#f97316" stroke-width="1.5" opacity="0.85" />
+    <circle r="18" stroke="#8e98a8" stroke-width="1.2" />
+    <circle r="4" fill="#f97316" />
+  </g>
+
+  <!-- Header badge -->
+  <circle cx="72" cy="68" r="5" fill="#22c55e" />
+  <text x="88" y="72" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" letter-spacing="3" fill="#f97316" font-weight="700">
+    NL-01 // PROCEDURAL AUDIOVISUAL INSTRUMENT
+  </text>
+
+  <!-- Main Title -->
+  <text x="64" y="152" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="72" letter-spacing="16" fill="#e5eaf2" font-weight="800">
+    NOISELAB
+  </text>
+
+  <!-- Subtitle -->
+  <text x="66" y="192" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" letter-spacing="2.5" fill="#8e98a8">
+    AUDIOWORKLET DSP · ZDF SVF · FDN REVERB FREEZE · 3D WEBGL/GLSL · V2.3
+  </text>
+
+  <!-- Bottom telemetry strip -->
+  <text x="210" y="298" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" letter-spacing="2" fill="#8e98a8">
+    48 KHZ · 0-ALLOC REALTIME · 8 FAMILIES · 12 FACTORY PRESETS · WAV 32F / WEBM
+  </text>
+</svg>

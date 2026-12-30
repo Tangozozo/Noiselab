@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="NoiseLab Hybrid DSP & Audiovisual Pipeline">
+  <defs>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316" />
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e" />
+    </marker>
+    <pattern id="g20" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1f242e" stroke-width="0.6" opacity="0.5" />
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="420" fill="#050608" />
+  <rect width="1200" height="420" fill="url(#g20)" />
+  <rect x="12" y="12" width="1176" height="396" fill="none" stroke="#323a49" stroke-width="1.5" />
+
+  <!-- Header -->
+  <text x="32" y="42" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="2.5" fill="#f97316" font-weight="700">
+    NL-01 // HYBRID DSP &amp; AUDIOVISUAL SIGNAL CHAIN (48 KHZ · 0-ALLOC REALTIME)
+  </text>
+  <rect x="960" y="24" width="208" height="24" fill="#0c0e12" stroke="#22c55e" stroke-width="1" />
+  <text x="1064" y="40" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#22c55e">
+    WORKLET ↔ OFFLINE BIT-EXACT
+  </text>
+
+  <!-- AudioWorklet Container -->
+  <rect x="32" y="64" width="1136" height="200" fill="#0c0e12" stroke="#323a49" stroke-width="1.2" />
+  <text x="46" y="84" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" letter-spacing="1.5" fill="#8e98a8">
+    AUDIOWORKLET THREAD · HybridDspEngine.processBlock(128 samples) · Lissage 20ms
+  </text>
+
+  <!-- Modulation Bus -->
+  <rect x="48" y="100" width="230" height="50" fill="#12151b" stroke="#f97316" stroke-width="1" />
+  <text x="163" y="120" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#f97316" font-weight="700">MODULATION ENGINE</text>
+  <text x="163" y="138" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">Lorenz · S&amp;H · LFO · Wow/Flutter</text>
+
+  <!-- Stage 1: Sources -->
+  <rect x="48" y="172" width="230" height="74" fill="#12151b" stroke="#323a49" stroke-width="1.2" />
+  <text x="163" y="194" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#e5eaf2" font-weight="700">1. SOURCES HYBRIDES</text>
+  <text x="163" y="212" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">Sub PolyBLEP · W/P/B Noise · 50/60Hz</text>
+  <text x="163" y="228" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">Karplus-Strong x3 · FM 2-op · Grain x4</text>
+
+  <!-- Mod arrow down -->
+  <line x1="163" y1="150" x2="163" y2="168" stroke="#f97316" stroke-width="1.5" marker-end="url(#arr-orange)" />
+
+  <!-- Stage 2: ZDF SVF -->
+  <rect x="308" y="172" width="165" height="74" fill="#12151b" stroke="#323a49" stroke-width="1.2" />
+  <text x="390" y="194" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#e5eaf2" font-weight="700">2. SVF ZDF</text>
+  <text x="390" y="212" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">Cytomic (Simper)</text>
+  <text x="390" y="228" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">LP / BP / HP · Q≤16</text>
+
+  <!-- Stage 3: Grit + Sat + DC -->
+  <rect x="503" y="172" width="175" height="74" fill="#12151b" stroke="#323a49" stroke-width="1.2" />
+  <text x="590" y="194" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#e5eaf2" font-weight="700">3. GRIT &amp; DC BLOCK</text>
+  <text x="590" y="212" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">Bit-Grit · Sat Asym</text>
+  <text x="590" y="228" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">DcBlocker Stéréo R=0.995</text>
+
+  <!-- Stage 4: Delay + FDN Reverb -->
+  <rect x="708" y="172" width="215" height="74" fill="#12151b" stroke="#38bdf8" stroke-width="1.2" />
+  <text x="815" y="194" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#38bdf8" font-weight="700">4. DELAY + FDN REVERB</text>
+  <text x="815" y="212" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">Delay interpolé · Hadamard 4×4</text>
+  <text x="815" y="228" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#38bdf8">Mode FREEZE (fb=0.9998)</text>
+
+  <!-- Stage 5: Safety Limiter -->
+  <rect x="953" y="172" width="195" height="74" fill="#12151b" stroke="#22c55e" stroke-width="1.2" />
+  <text x="1050" y="194" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#22c55e" font-weight="700">5. SÉCURITÉ SORTIE</text>
+  <text x="1050" y="212" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">SoftLimit -0.3 dBFS</text>
+  <text x="1050" y="228" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">Anti-NaN / Anti-Inf</text>
+
+  <!-- Horizontal pipeline arrows -->
+  <line x1="278" y1="209" x2="304" y2="209" stroke="#f97316" stroke-width="1.8" marker-end="url(#arr-orange)" />
+  <line x1="473" y1="209" x2="499" y2="209" stroke="#f97316" stroke-width="1.8" marker-end="url(#arr-orange)" />
+  <line x1="678" y1="209" x2="704" y2="209" stroke="#f97316" stroke-width="1.8" marker-end="url(#arr-orange)" />
+  <line x1="923" y1="209" x2="949" y2="209" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arr-green)" />
+
+  <!-- Mod to Filter -->
+  <path d="M 278 125 L 390 125 L 390 168" fill="none" stroke="#f97316" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr-orange)" />
+
+  <!-- Bottom Row: Analysis, 3D, Capture -->
+  <rect x="32" y="288" width="270" height="100" fill="#0c0e12" stroke="#323a49" stroke-width="1.2" />
+  <text x="167" y="312" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#e5eaf2" font-weight="700">ANALYSER NODE (FFT 2048)</text>
+  <text x="167" y="332" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">getFloatFrequencyData() linéaire</text>
+  <text x="167" y="350" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">Sub · LowMid · HighMid · Air · Transients</text>
+  <text x="167" y="368" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#f97316">ScopeCanvas 2D (WAVE / SPEC LOG)</text>
+
+  <rect x="332" y="288" width="420" height="100" fill="#0c0e12" stroke="#f97316" stroke-width="1.2" />
+  <text x="542" y="312" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#f97316" font-weight="700">THREE.JS + GLSL VISUALIZER (ULTRA .. OFF)</text>
+  <text x="542" y="332" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#e5eaf2">Proto A : Industrial Resonance (dFdx/dFdy + Fresnel)</text>
+  <text x="542" y="350" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#e5eaf2">Proto B : Digital Corruption (Bayer 4×4 + Chromatic)</text>
+  <text x="542" y="368" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#e5eaf2">Proto C : Sonic Matter (Chladni 4096 particules)</text>
+
+  <rect x="782" y="288" width="386" height="100" fill="#0c0e12" stroke="#22c55e" stroke-width="1.2" />
+  <text x="975" y="312" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#22c55e" font-weight="700">CAPTURE, EXPORT &amp; PARTAGE</text>
+  <text x="975" y="332" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">Export WAV Web Worker (16-bit PCM / 32-bit Float)</text>
+  <text x="975" y="350" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#8e98a8">● REC WAV (4096-sample chunks) · ● REC WEBM (AV)</text>
+  <text x="975" y="368" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#38bdf8">URL Share #v=1&amp;... · 12 Factory Presets · Web MIDI</text>
+
+  <!-- Output to bottom arrows -->
+  <path d="M 1050 246 L 1050 272 L 167 272 L 167 284" fill="none" stroke="#22c55e" stroke-width="1.4" marker-end="url(#arr-green)" />
+  <line x1="302" y1="338" x2="328" y2="338" stroke="#f97316" stroke-width="1.6" marker-end="url(#arr-orange)" />
+  <line x1="752" y1="338" x2="778" y2="338" stroke="#38bdf8" stroke-width="1.6" marker-end="url(#arr-blue)" />
+</svg>

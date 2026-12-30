@@ -1,60 +1,98 @@
-# NoiseLab — Architecture Technique (ARCHITECTURE.md)
+<div align="center">
 
-## 1. Principes directeurs
-- **Graphe de dépendances strictement acyclique** : aucun module bas niveau n'importe un module haut niveau ou l'UI.
-- **Séparation temps réel / thread principal** : le DSP personnalisé s'exécute dans un `AudioWorklet` sans allocation dynamique ni accès DOM.
-- **Moteur pur partagé** : les mêmes algorithmes DSP purs alimentent l'`AudioWorklet` temps réel et le rendu hors ligne (`export` / tests Vitest), garantissant la cohérence écoute ↔ export WAV.
+[⬅ Portail Documentation](docs/README.md) · [README](../README.md) · [DSP Design](DSP_DESIGN.md) · [Génération Procédurale](PROCEDURAL_GENERATION.md) · [Visualisation 3D](VISUALIZATION_DESIGN.md)
 
-## 2. Modules et responsabilités
+</div>
 
-| Module | Dossier | Responsabilité | Dépendances autorisées |
-|---|---|---|---|
-| **Contracts** | `src/contracts/` | Interfaces, schémas, types de patchs et ports | Aucune |
-| **Procedural** | `src/procedural/` | PRNG Mulberry32, 8 familles, contraintes inter-paramètres, variations | `contracts` |
-| **Synthesis** | `src/synthesis/` | Primitives DSP pures (PolyBLEP, Karplus-Strong, FM, RingMod, SVF, Sat, Granulaire) | `contracts` |
-| **Modulation** | `src/modulation/` | Lorenz, LFO, Sample & Hold, Wow/Flutter | `contracts` |
-| **Audio Engine** | `src/audio/` | Cycle de vie `AudioContext`, chargement `AudioWorklet` (`?worker&url`), rampes `AudioParam`, `AnalyserNode`, extraction `AudioFeatureFrame` | `contracts`, `synthesis`, `modulation` |
-| **Visualization** | `src/visualization/` | Scène Three.js, shaders GLSL, qualité adaptative (`high`/`medium`/`low`/`off`) | `contracts` |
-| **Presets** | `src/presets/` | Sérialisation JSON, validation stricte (≤ 64 Ko), migration de version, `localStorage` | `contracts` |
-| **Export** | `src/export/` | Rendu hors ligne déterministe, crossfade de boucle sans clic, encodage WAV PCM 16-bit | `contracts`, `synthesis`, `modulation`, `procedural` |
-| **User Interface** | `src/ui/` | Console laboratoire sombre, liaisons DOM accessibles, orchestration | Tous les ports (`contracts`, `audio`, `procedural`, `visualization`, `presets`, `export`) |
+# NoiseLab — Architecture Logicielle (`V2.3`)
 
-## 3. Graphe de dépendances acyclique
+NoiseLab est une application Web Audio / WebGL **100 % client-side** (TypeScript strict + Vite) conçue selon une **architecture acyclique par couches** : `src/contracts/` n'importe aucun module d'implémentation, et les moteurs DSP/procéduraux ne dépendent jamais de l'interface (`src/ui/`, `src/main.ts`).
+
+---
+
+## 1. Graphe de dépendances acyclique
 
 ```mermaid
-flowchart LR
-  contracts["contracts (types purs)"]
-  procedural["procedural"]
-  synthesis["synthesis (DSP pur)"]
-  modulation["modulation"]
-  audio["audio (AudioWorklet + Web Audio)"]
-  visualization["visualization (Three.js + GLSL)"]
-  presets["presets (JSON + sécurité)"]
-  exportMod["export (Offline + WAV)"]
-  ui["ui (Console laboratoire)"]
+flowchart TD
+  CONTRACTS["src/contracts/<br/>Types & Ports purs (0 dépendance)"]
+  CORE["src/core/<br/>PRNG Mulberry32 · SVF ZDF · DcBlocker · Métriques"]
+  MOD["src/modulation/<br/>Lorenz · Sample&Hold · LFO"]
+  SYNTH["src/synthesis/<br/>HybridDspEngine · DarkFdnReverb"]
+  PROC["src/procedural/<br/>ProceduralEngine · morphPatches"]
+  PRESETS["src/presets/<br/>preset-manager · factory-presets · url-share"]
+  EXPORT["src/export/<br/>wav-exporter · wav-export-worker · live-recorder · video-recorder"]
+  AUDIO["src/audio/<br/>AudioEngine · noiselab-worklet · AudioFeatureExtractor"]
+  VIS["src/visualization/<br/>ThreeVisualizer · Prototypes GLSL A/B/C"]
+  UI["src/ui/<br/>PatchController · RotaryKnob · AdvancedPanel · ScopeCanvas · MidiKeyboard"]
+  MAIN["src/main.ts<br/>Assemblage & Transport"]
 
-  procedural --> contracts
-  synthesis --> contracts
-  modulation --> contracts
-  audio --> contracts
-  audio --> synthesis
-  audio --> modulation
-  visualization --> contracts
-  presets --> contracts
-  exportMod --> contracts
-  exportMod --> synthesis
-  exportMod --> modulation
-  exportMod --> procedural
-  ui --> audio
-  ui --> procedural
-  ui --> visualization
-  ui --> presets
-  ui --> exportMod
+  CONTRACTS --> CORE
+  CORE --> MOD
+  CORE --> SYNTH
+  MOD --> SYNTH
+  CONTRACTS --> PROC
+  CORE --> PROC
+  CONTRACTS --> PRESETS
+  PROC --> PRESETS
+  SYNTH --> EXPORT
+  CORE --> EXPORT
+  SYNTH --> AUDIO
+  CORE --> AUDIO
+  CORE --> VIS
+  AUDIO --> MAIN
+  PROC --> MAIN
+  PRESETS --> MAIN
+  EXPORT --> MAIN
+  VIS --> MAIN
+  UI --> MAIN
 ```
 
-## 4. Lots parallélisables (Phases 5 à 8)
-Une fois `src/contracts/` figé et compilé :
-1. **Lot A (Audio)** : `synthesis` + `modulation` + `audio` (`AudioWorklet` + VS1).
-2. **Lot B (Procédural & Persistance)** : `procedural` + `presets` (indépendants du Web Audio API).
-3. **Lot C (Visualisation)** : `visualization` (dépend uniquement de `AudioFeatureFrame` dans `contracts`, testable avec des frames synthétiques).
-4. **Lot D (Export)** : `export` (dès que `synthesis` + `modulation` sont stables).
+---
+
+## 2. Flux d'exécution temps réel & hors-ligne
+
+```mermaid
+sequenceDiagram
+  participant User as Utilisateur / MIDI / KB
+  participant UI as PatchController + UI
+  participant Worklet as AudioWorklet (noiselab-worklet)
+  participant Analyser as AnalyserNode (48 kHz)
+  participant Vis as ThreeVisualizer + ScopeCanvas
+  participant Rec as LiveAudioRecorder / WebM
+  participant Worker as Web Worker (wav-export-worker)
+
+  User->>UI: Mouvement knob / Morph / Preset
+  UI->>UI: applyMacrosLive() sur basePatch immuable
+  UI->>Worklet: postMessage({ type: 'patch', patch })
+  Worklet->>Worklet: processBlock() 128 samples (0 alloc)
+  Worklet-->>Analyser: Flux stéréo temps réel
+  Worklet-->>Rec: postMessage('record-chunk', [L, R]) (si REC WAV)
+  Analyser-->>Vis: getFloatFrequencyData() -> 60-145 FPS
+  Analyser-->>Rec: MediaStreamAudioDestinationNode (si REC WEBM)
+  User->>Worker: Export WAV (16-bit / 32-bit Float)
+  Worker-->>User: Transferable ArrayBuffer (zéro blocage UI)
+```
+
+---
+
+## 3. Responsabilités des modules
+
+| Module | Rôle principal | Contraintes clés |
+|---|---|---|
+| `src/contracts/` | Contrats `SynthPatch`, `AudioEnginePort`, `ProceduralEnginePort`, `VisualizationEnginePort`, `PresetSchemaV1`, `ExportOptions` | Zéro import vers l'implémentation |
+| `src/core/` | `PRNG` (`Mulberry32` + `reset()`), `StateVariableFilter` (ZDF Cytomic), `DcBlocker`, `PinkNoiseFilter`, `analyzeStereoBuffer()` | Aucun état global mutable |
+| `src/modulation/` | `LorenzModulator`, `SampleAndHoldModulator`, `LfoModulator` | Zéro allocation dans `step()` et `reset()` |
+| `src/synthesis/` | `HybridDspEngine` (10 étages DSP) et `DarkFdnReverb` (FDN 4×4 + Freeze) | Buffers pré-alloués, zéro allocation dans `processBlock()` |
+| `src/audio/` | `AudioEngine`, `noiselab-worklet.ts` (`?worker&url`), `AudioFeatureExtractor` | Buffers `Float32Array(1024)` pré-alloués, transferts `ArrayBuffer` |
+| `src/procedural/` | `ProceduralEngine` (8 familles, `generateSmartRandom`), `morphPatches()` | 100 % déterministe, zéro `Math.random()` |
+| `src/presets/` | `validatePresetJson()` (`<= 64 Ko`), `FACTORY_PRESETS` (12), `encodeShareHash`/`decodeShareHash` | Rejet `__proto__`/`constructor`/`prototype`, hydratation V1 |
+| `src/export/` | `encodeWavChannels` (PCM16 / Float32), `wav-export-worker.ts`, `LiveAudioRecorder`, `LiveVideoRecorder` | Plafond Live WAV 300 s, tracks vidéo stoppées proprement |
+| `src/visualization/` | `ThreeVisualizer` + `proto-a`, `proto-b`, `proto-c` + `applyVisualRouting()` | `<= 6` draw calls, rétrogradation adaptative FPS |
+| `src/ui/` | `PatchController` (`basePatch` immuable + `PatchHistory`), `RotaryKnob`, `AdvancedPanel`, `ScopeCanvas`, `LayoutManager`, `MidiKeyboardController` | Accessibilité ARIA/clavier, zéro dépendance framework |
+
+---
+
+## 4. Règles temps réel & Build
+
+- **Worklet & Worker sous sous-chemin (`base: './'`)** : `vite.config.ts` utilise `worker: { format: 'es' }` et `?worker&url` / `?worker` afin que le déploiement GitHub Pages fonctionne sans configuration serveur.
+- **Priorité audio absolue** : le thread `AudioWorklet` est totalement indépendant de `ThreeVisualizer` ; une baisse de FPS graphique n'affecte jamais la synthèse audio.

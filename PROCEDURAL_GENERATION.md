@@ -1,25 +1,69 @@
-# NoiseLab — Génération Procédurale (PROCEDURAL_GENERATION.md)
+<div align="center">
 
-## 1. Déterminisme & Reproductibilité
-- **Hash de seed** : FNV-1a 32-bit sur `${engineVersion}:${family}:${seed}`.
-- **PRNG** : Mulberry32 exclusivement (zéro `Math.random()`).
-- **Variation contrôlée** : une variation dérive une sous-seed déterministe ou perturbe les paramètres dans un rayon borné (`amount ∈ [0, 1]`) tout en respectant les contraintes de la famille.
+[⬅ Portail Documentation](docs/README.md) · [README](../README.md) · [Architecture](ARCHITECTURE.md) · [DSP Design](DSP_DESIGN.md)
 
-## 2. Logique des 8 familles sonores
+</div>
 
-| Famille (`SoundFamilyId`) | Sources dominantes | Modulateur principal | Traitement clé | Profil attendu |
+# NoiseLab — Génération Procédurale, Morphing & Presets (`V2.3`)
+
+Le système procédural (`src/procedural/`) transforme une identité `(family, seed, macros)` en un `SynthPatch` complet, cohérent et reproductible bit-à-bit, sans jamais appeler `Math.random()`.
+
+---
+
+## 1. PRNG Déterministe & Versionnement
+
+- **Algorithme** : `Mulberry32` initialisé par un hash **FNV-1a 32-bit** de `${ENGINE_VERSION}:${family}:${seed}` (`src/core/prng.ts`).
+- **`ENGINE_VERSION = 1`** (`src/contracts/audio.ts`) : garantit qu'une seed produira toujours la même signature sonore pour une version donnée du moteur.
+- **`PRNG.reset()`** permet de réinitialiser le générateur en place dans l'`AudioWorklet` sans réallouer d'objet.
+
+---
+
+## 2. Les 8 Familles Sonores
+
+| Famille | Fondamentale par défaut | Modulateur | Filtre | Reverb par défaut (`Mix / Decay`) |
 |---|---|---|---|---|
-| `industrial-machinery` | Sub-osc + impulsions mécaniques + Karplus-Strong | LFO irrégulier + Lorenz lent | Saturation asymétrique forte, SVF LP/BP grave | Rythmique lourde, forge, moteurs |
-| `electrical-interference` | Hum 50/60 Hz + crackle + RingMod | **S&H** rapide + micro-dérives | BP étroit résonant, bit-grit léger | Parasites, arcs électriques, néons |
-| `mechanical-decay` | Bruit rose/brun + Karplus-Strong amorti | **Lorenz** + Wow/Flutter prononcé | Saturation bande douce, delay court | Usure, bande magnétique, rouille |
-| `radio-transmission` | FM porteuse instable + bruit rose BP | **S&H** + dérive lente | Filtre BP balayé, coupures intermittentes | Ondes courtes, brouillage, balises |
-| `digital-corruption` | FM feedback dur + bruit blanc | **S&H** quantifié | Sample-rate reduction élevée, RingMod | Glitches, aliasing sale, trames brisées |
-| `dystopian-atmospheres` | Sub-drone doux + bruit brun + Granulaire 4x | **Lorenz** lent | SVF LP sombre, feedback delay long | Nappes abyssales, drones cinéma |
-| `metallic-resonance` | Impulsions + 3 résonateurs Karplus-Strong Q élevé | **Lorenz** modéré | BP résonant + feedback | Tiges métalliques, cuves, échos froids |
-| `synthetic-environments` | FM 2-op + RingMod + Granulaire 4x | **Lorenz** | SVF morphing + delay stéréo | Espaces abstraits, faune électronique |
+| `industrial-machinery` | `48 Hz` | `lorenz` | `lp` | `0.28 / 0.74` |
+| `electrical-interference` | `110 Hz` | `sh` | `bp` | `0.12 / 0.48` (sèche) |
+| `mechanical-decay` | `62 Hz` | `lorenz` | `lp` | `0.40 / 0.82` |
+| `radio-transmission` | `220 Hz` | `sh` | `bp` | `0.28 / 0.74` |
+| `digital-corruption` | `85 Hz` | `sh` | `lp` | `0.12 / 0.48` (sèche) |
+| `dystopian-atmospheres` | `38 Hz` | `lorenz` | `lp` | `0.62 / 0.92` (abyssale) |
+| `metallic-resonance` | `95 Hz` | `lorenz` | `bp` | `0.52 / 0.88` |
+| `synthetic-environments` | `74 Hz` | `lorenz` | `lp` | `0.48 / 0.86` |
 
-## 3. Contraintes inter-paramètres
-- Les macros utilisateur (`density`, `grit`, `chaos`, `space`, `tone`) ne remplacent pas le patch mais le modulent de façon cohérente :
-  - `chaos` ajuste à la fois la vitesse de Lorenz/S&H et la profondeur de modulation du filtre/pitch.
-  - `grit` lie conjointement le `drive` de saturation, le `crackle` et la réduction de sample-rate (bornée selon la famille).
-  - `space` lie le temps/feedback du delay et le mix granulaire sans jamais dépasser un feedback stable (`<= 0.88`).
+---
+
+## 3. Idempotence des Macros (`PatchController`)
+
+Pour éviter toute dérive récursive des paramètres multiplicatifs (`crackleDensity`, `bitGrit`, `modRate`, `wowFlutter`) lors des mouvements continus d'encodeurs :
+- `PatchController` (`src/ui/patch-controller.ts`) conserve un **`basePatch` immuable** issu de `generate()`, `createVariation()`, `generateSmartRandom()` ou d'un chargement de preset.
+- `applyMacrosLive(macros)` recalcule toujours `currentPatch = procedural.applyMacros(basePatch, macros)` : appeler `applyMacros` 1 fois ou 50 fois avec les mêmes macros produit un `SynthPatch` strictement identique.
+- Les éditions fines depuis `AdvancedPanel` mettent à jour directement `basePatch` afin de ne jamais être écrasées par un mouvement ultérieur de macro.
+
+```mermaid
+flowchart LR
+  GEN["generate() / Factory / Variation"] --> BASE["basePatch (immuable)"]
+  MAC["6 Macros (Knobs)"] --> APP["applyMacros(basePatch, macros)<br/>(strictement idempotent)"]
+  BASE --> APP
+  APP --> CUR["currentPatch -> AudioWorklet"]
+  ADV["AdvancedPanel"] -->|"met à jour"| BASE
+  CUR --> HIST["PatchHistory (Undo / Redo)"]
+```
+
+---
+
+## 4. `Smart Random`, `Morph A ↔ B` & `Factory Presets`
+
+### `generateSmartRandom()` (`src/procedural/procedural-engine.ts`)
+Sélectionne une famille contrastante, une fondamentale issue d'une gamme sombre (`DARK_SCALE_HZ` phrygien/triton), l'un des 6 archétypes texturaux (*Abyssal Drone*, *Corroded Tape*, *High-Voltage Arc*, *Metallic Cavern*, *Broken Broadcast*, *Rhythmic Forge*), des ratios Karplus-Strong inharmoniques, et applique des garde-fous anti-boue (`delayFeedback <= 0.65` et `resonanceQ <= 7.5` lorsque `grit > 0.75`).
+
+### `morphPatches(patchA, patchB, t)` (`src/procedural/patch-morph.ts`)
+- Interpolation **logarithmique** sur les fréquences (`baseFreqHz`, `cutoffHz`, `ringFreqHz`).
+- Interpolation **linéaire** sur les mixes, gains, ratios et paramètres de reverb.
+- Bascule des modes discrets (`filterMode`, `modMode`, `humFreqHz`, `reverbFreeze`) à `t >= 0.5`.
+- **Conservation de l'identité (`family`, `seed` de `patchA`)** pour empêcher l'`AudioWorklet` de déclencher un `reseed()` au milieu du sweep.
+
+### `FACTORY_PRESETS` (12) & Sécurité (`src/presets/`)
+- **12 presets d'usine** (`src/presets/factory-presets.ts`) générés de façon déterministe, couvrant les 8 familles + 4 variations signature, en lecture seule dans l'UI.
+- **Validation stricte** (`validatePresetJson()`) : limite `<= 64 Ko`, rejet des clés `__proto__`/`constructor`/`prototype`, vérification de chaque borne DSP, et **hydratation rétrocompatible** des anciens presets V1 sans champs `reverb*` (`reverbMix: 0.25, reverbDecay: 0.65, reverbDamp: 0.45, reverbFreeze: false`).
+- **Partage par URL** (`src/presets/url-share.ts`) : encode `(family, seed, macros)` dans `#v=1&f=...&s=...&hz=...&t=...&g=...&c=...&sp=...&m=...` (`<= 512` caractères, rejet des caractères de contrôle et valeurs hors bornes).
