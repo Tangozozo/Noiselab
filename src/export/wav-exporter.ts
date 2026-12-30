@@ -145,7 +145,7 @@ export function exportPatchToWav(options: ExportOptions): ExportResult {
 
     const fullL = new Float32Array(renderLen);
     const fullR = new Float32Array(renderLen);
-    const engine = new HybridDspEngine(sr, options.patch);
+    const engine = new HybridDspEngine(sr, options.patch, 1);
     engine.setActive(true);
 
     const blockSize = 128;

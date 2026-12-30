@@ -188,6 +188,7 @@ let seqBaseFreqHz = initialPatch.baseFreqHz;
 const sequencerDrawer = new SequencerDrawer({
   ensureAudioRunning: async () => {
     if (audioEngine.getState().status !== 'running') await togglePlayback();
+    return audioEngine.getState().status === 'running';
   },
   onStart: () => {
     seqBaseFreqHz = knobFreq.getValue();
@@ -197,6 +198,17 @@ const sequencerDrawer = new SequencerDrawer({
     pushMacroChangesLive();
   },
   onStep: (_stepIndex, step, autoTarget) => {
+    if (autoTarget === 'morph') {
+      morphController.setMorphNormalized(step.autoValue);
+      if (step.active) {
+        audioEngine.triggerStrike(step.accent);
+        if (step.pitchSemi !== 0) {
+          knobFreq.setValue(Math.round(clamp(applySemitoneOffset(seqBaseFreqHz, step.pitchSemi), 24, 440)));
+          pushMacroChangesLive();
+        }
+      }
+      return;
+    }
     if (step.active) {
       audioEngine.triggerStrike(step.accent);
       if (step.pitchSemi !== 0) {
@@ -204,10 +216,6 @@ const sequencerDrawer = new SequencerDrawer({
       } else {
         knobFreq.setValue(Math.round(clamp(seqBaseFreqHz, 24, 440)));
       }
-    }
-    if (autoTarget === 'morph') {
-      morphController.setMorphNormalized(step.autoValue);
-      return;
     }
     if (autoTarget !== 'off') {
       macroKnobMap[autoTarget].setValue(step.autoValue);

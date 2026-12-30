@@ -1,5 +1,5 @@
 import type { MacroParams, ProceduralEnginePort, SynthPatch } from '../contracts/index.ts';
-import { PatchHistory } from '../procedural/patch-history.ts';
+import { PatchHistory, clonePatch } from '../procedural/patch-history.ts';
 
 /**
  * Separates immutable basePatch from macro-modulated currentPatch so applyMacros()
@@ -13,22 +13,22 @@ export class PatchController {
 
   constructor(procedural: ProceduralEnginePort, initialPatch: SynthPatch, maxHistory = 25) {
     this.procedural = procedural;
-    this.basePatch = { ...initialPatch };
-    this.currentPatch = { ...initialPatch };
+    this.basePatch = clonePatch(initialPatch);
+    this.currentPatch = clonePatch(initialPatch);
     this.history = new PatchHistory(initialPatch, maxHistory);
   }
 
   getBasePatch(): SynthPatch {
-    return { ...this.basePatch };
+    return clonePatch(this.basePatch);
   }
 
   getCurrentPatch(): SynthPatch {
-    return { ...this.currentPatch };
+    return clonePatch(this.currentPatch);
   }
 
   setBasePatch(patch: SynthPatch, pushHistory: boolean): SynthPatch {
-    this.basePatch = { ...patch };
-    this.currentPatch = { ...patch };
+    this.basePatch = clonePatch(patch);
+    this.currentPatch = clonePatch(patch);
     if (pushHistory) {
       this.history.push(this.currentPatch);
     }
@@ -48,8 +48,8 @@ export class PatchController {
 
   /** Updates both currentPatch and basePatch for fine DSP edits so macros won't clobber them. */
   applyAdvancedEdit(edited: SynthPatch, commitHistory = false): SynthPatch {
-    this.basePatch = { ...edited };
-    this.currentPatch = { ...edited };
+    this.basePatch = clonePatch(edited);
+    this.currentPatch = clonePatch(edited);
     if (commitHistory) {
       this.history.push(this.currentPatch);
     }
@@ -67,16 +67,16 @@ export class PatchController {
   undo(): SynthPatch | null {
     const prev = this.history.undo();
     if (!prev) return null;
-    this.basePatch = { ...prev };
-    this.currentPatch = { ...prev };
+    this.basePatch = clonePatch(prev);
+    this.currentPatch = clonePatch(prev);
     return this.getCurrentPatch();
   }
 
   redo(): SynthPatch | null {
     const next = this.history.redo();
     if (!next) return null;
-    this.basePatch = { ...next };
-    this.currentPatch = { ...next };
+    this.basePatch = clonePatch(next);
+    this.currentPatch = clonePatch(next);
     return this.getCurrentPatch();
   }
 }

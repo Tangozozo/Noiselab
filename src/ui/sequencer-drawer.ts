@@ -7,7 +7,7 @@ import {
 } from '../procedural/step-sequencer.ts';
 
 export interface SequencerDrawerDeps {
-  ensureAudioRunning: () => Promise<void>;
+  ensureAudioRunning: () => Promise<boolean>;
   onStart: () => void;
   onStop: () => void;
   onStep: (stepIndex: number, step: SeqStep, autoTarget: SeqAutoTarget) => void;
@@ -228,7 +228,8 @@ export class SequencerDrawer {
 
   async start(): Promise<void> {
     if (this.running) return;
-    await this.deps.ensureAudioRunning();
+    const ok = await this.deps.ensureAudioRunning();
+    if (!ok) return;
     this.deps.onStart();
     this.running = true;
     this.seq.resetPlayhead();

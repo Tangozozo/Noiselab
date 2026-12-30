@@ -31,6 +31,8 @@ function getWorker(): Worker | null {
         entry.reject(error);
       }
       pending.clear();
+      worker?.terminate();
+      worker = null;
     };
   }
   return worker;

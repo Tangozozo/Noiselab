@@ -1,6 +1,30 @@
 import type { AudioEnginePort, AudioEngineState, SynthPatch } from '../contracts/index.ts';
 import workletUrl from './noiselab-worklet.ts?worker&url';
 
+export function mixAndNormalizeMono(channels: readonly Float32Array[], maxLen: number): Float32Array {
+  const mono = new Float32Array(maxLen);
+  const chCount = Math.max(1, channels.length);
+  for (let c = 0; c < channels.length; c++) {
+    const chData = channels[c]!;
+    const len = Math.min(maxLen, chData.length);
+    for (let i = 0; i < len; i++) {
+      mono[i] = (mono[i] ?? 0) + (chData[i] ?? 0) / chCount;
+    }
+  }
+  let peak = 0;
+  for (let i = 0; i < mono.length; i++) {
+    const a = Math.abs(mono[i] ?? 0);
+    if (a > peak) peak = a;
+  }
+  if (peak > 1e-4) {
+    const norm = 0.92 / peak;
+    for (let i = 0; i < mono.length; i++) {
+      mono[i] = (mono[i] ?? 0) * norm;
+    }
+  }
+  return mono;
+}
+
 export class AudioEngine implements AudioEnginePort {
   private ctx: AudioContext | null = null;
   private workletNode: AudioWorkletNode | null = null;
@@ -174,26 +198,11 @@ export class AudioEngine implements AudioEnginePort {
         const rendered = await off.startRendering();
         mono = rendered.getChannelData(0).slice();
       } else {
-        mono = new Float32Array(maxLen);
-        const chCount = decoded.numberOfChannels;
-        for (let c = 0; c < chCount; c++) {
-          const chData = decoded.getChannelData(c);
-          for (let i = 0; i < maxLen; i++) {
-            mono[i] = (mono[i] ?? 0) + (chData[i] ?? 0) / chCount;
-          }
+        const channels: Float32Array[] = [];
+        for (let c = 0; c < decoded.numberOfChannels; c++) {
+          channels.push(decoded.getChannelData(c));
         }
-      }
-
-      let peak = 0;
-      for (let i = 0; i < mono.length; i++) {
-        const a = Math.abs(mono[i] ?? 0);
-        if (a > peak) peak = a;
-      }
-      if (peak > 1e-4) {
-        const norm = 0.92 / peak;
-        for (let i = 0; i < mono.length; i++) {
-          mono[i] = (mono[i] ?? 0) * norm;
-        }
+        mono = mixAndNormalizeMono(channels, maxLen);
       }
       return mono;
     } finally {

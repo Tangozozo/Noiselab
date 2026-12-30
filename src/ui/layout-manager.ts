@@ -4,7 +4,7 @@ const LAYOUT_KEY = 'noiselab.layout.v1';
 const DEFAULT_LEFT_W = 300;
 const DEFAULT_RIGHT_W = 310;
 const DEFAULT_LEFT_ORDER = ['proc', 'presets', 'export', 'telemetry'];
-const DEFAULT_RIGHT_ORDER = ['sound', 'advanced'];
+const DEFAULT_RIGHT_ORDER = ['sound', 'granular', 'advanced'];
 
 interface SavedLayout {
   leftW: number;
@@ -27,6 +27,7 @@ export class LayoutManager {
   private leftW = DEFAULT_LEFT_W;
   private rightW = DEFAULT_RIGHT_W;
   private draggedId: string | null = null;
+  private allowDragFromHandle = false;
 
   constructor(
     cockpit: HTMLElement,
@@ -107,9 +108,13 @@ export class LayoutManager {
     for (const mod of this.getModuleElements()) {
       mod.draggable = true;
 
-      mod.addEventListener('dragstart', (e) => {
+      mod.addEventListener('pointerdown', (e) => {
         const target = e.target as HTMLElement | null;
-        if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT')) {
+        this.allowDragFromHandle = Boolean(target?.closest('.drag-handle'));
+      });
+
+      mod.addEventListener('dragstart', (e) => {
+        if (!this.allowDragFromHandle) {
           e.preventDefault();
           return;
         }
@@ -123,6 +128,7 @@ export class LayoutManager {
 
       mod.addEventListener('dragend', () => {
         this.draggedId = null;
+        this.allowDragFromHandle = false;
         mod.classList.remove('dragging');
         for (const el of this.getModuleElements()) {
           el.classList.remove('drop-target');
@@ -142,9 +148,9 @@ export class LayoutManager {
       mod.addEventListener('drop', (e) => {
         e.preventDefault();
         mod.classList.remove('drop-target');
-        const id = this.draggedId ?? e.dataTransfer?.getData('text/plain');
+        const id = this.draggedId;
         if (!id || id === mod.dataset.moduleId) return;
-        const draggedEl = this.cockpit.querySelector<HTMLElement>(`.module[data-module-id="${id}"]`);
+        const draggedEl = this.getModuleElements().find((el) => el.dataset.moduleId === id);
         const parentRack = mod.parentElement;
         if (!draggedEl || !parentRack) return;
 
@@ -164,9 +170,7 @@ export class LayoutManager {
         const target = e.target as HTMLElement | null;
         if (target && target.closest('.module[data-module-id]')) return;
         e.preventDefault();
-        const draggedEl = this.cockpit.querySelector<HTMLElement>(
-          `.module[data-module-id="${this.draggedId}"]`,
-        );
+        const draggedEl = this.getModuleElements().find((el) => el.dataset.moduleId === this.draggedId);
         if (draggedEl) {
           rack.appendChild(draggedEl);
           this.saveLayout();
@@ -216,9 +220,13 @@ export class LayoutManager {
         byId.delete(id);
       }
     }
-    // Append any remaining modules to left rack
-    for (const [, el] of byId) {
-      this.rackLeft.appendChild(el);
+    // Append any remaining modules to their default rack
+    for (const [id, el] of byId) {
+      if (DEFAULT_RIGHT_ORDER.includes(id)) {
+        this.rackRight.appendChild(el);
+      } else {
+        this.rackLeft.appendChild(el);
+      }
     }
   }
 

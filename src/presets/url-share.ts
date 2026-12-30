@@ -1,12 +1,18 @@
 import type {
   FilterMode,
   MacroParams,
-  ModMatrixSource,
-  ModMatrixTarget,
   ModulatorMode,
   SoundFamilyId,
   SynthPatch,
 } from '../contracts/index.ts';
+import {
+  FORBIDDEN_KEYS,
+  PATCH_NUMERIC_BOUNDS,
+  VALID_FAMILIES,
+  VALID_FILTERS,
+  VALID_MODS,
+  isValidModMatrix,
+} from './patch-validation.ts';
 
 export interface SharedUrlState {
   family: SoundFamilyId;
@@ -14,77 +20,6 @@ export interface SharedUrlState {
   macros: MacroParams;
   overrides?: Partial<SynthPatch>;
 }
-
-const VALID_FAMILIES = new Set<SoundFamilyId>([
-  'industrial-machinery',
-  'electrical-interference',
-  'mechanical-decay',
-  'radio-transmission',
-  'digital-corruption',
-  'dystopian-atmospheres',
-  'metallic-resonance',
-  'synthetic-environments',
-]);
-
-const VALID_FILTERS = new Set<FilterMode>(['lp', 'bp', 'hp']);
-const VALID_MODS = new Set<ModulatorMode>(['lorenz', 'sh', 'lfo']);
-const VALID_MOD_SOURCES = new Set<ModMatrixSource>(['none', 'lorenzX', 'lorenzY', 'sh', 'lfo', 'envFollow']);
-const VALID_MOD_TARGETS = new Set<ModMatrixTarget>([
-  'none',
-  'cutoff',
-  'resonance',
-  'pitch',
-  'fmIndex',
-  'grainPos',
-  'drive',
-  'reverbMix',
-]);
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-
-const NUMERIC_BOUNDS: Record<string, readonly [number, number]> = {
-  baseFreqHz: [20, 1600],
-  subMix: [0, 1],
-  subDetune: [0, 0.1],
-  noiseWhiteMix: [0, 1],
-  noisePinkMix: [0, 1],
-  noiseBrownMix: [0, 1],
-  humMix: [0, 1],
-  crackleDensity: [0, 1],
-  resonatorMix: [0, 1],
-  resonatorDecay: [0.85, 0.996],
-  resonatorDamp: [0.05, 0.9],
-  strikeRateHz: [0, 12],
-  strikeIntensity: [0, 1],
-  fmMix: [0, 1],
-  fmRatio: [0.25, 8],
-  fmIndex: [0, 8],
-  fmFeedback: [0, 0.85],
-  ringMix: [0, 1],
-  ringFreqHz: [5, 2000],
-  grainMix: [0, 1],
-  grainSizeMs: [20, 400],
-  grainPosition: [0, 1],
-  grainSpray: [0, 1],
-  grainDensity: [0.1, 1],
-  grainPitch: [0.25, 2],
-  modRate: [0.05, 15],
-  modDepth: [0, 1],
-  wowFlutter: [0, 1],
-  cutoffHz: [25, 16000],
-  resonanceQ: [0.5, 16],
-  drive: [1, 18],
-  asymmetry: [0, 0.4],
-  bitGrit: [0, 1],
-  delayTimeMs: [20, 900],
-  delayFeedback: [0, 0.88],
-  delayMix: [0, 1],
-  reverbMix: [0, 1],
-  reverbDecay: [0.2, 0.98],
-  reverbDamp: [0.05, 0.95],
-  tapeWear: [0, 1],
-  tapeHiss: [0, 1],
-  masterGain: [0, 1],
-};
 
 function round3(n: number): string {
   return (Math.round(n * 1000) / 1000).toString();
@@ -116,7 +51,7 @@ function fromBase64Url(b64: string): string | null {
 export function computePatchOverrides(actual: SynthPatch, baseline: SynthPatch): Partial<SynthPatch> {
   const diff: Record<string, unknown> = {};
 
-  for (const key of Object.keys(NUMERIC_BOUNDS)) {
+  for (const key of Object.keys(PATCH_NUMERIC_BOUNDS)) {
     const a = (actual as unknown as Record<string, unknown>)[key];
     const b = (baseline as unknown as Record<string, unknown>)[key];
     if (typeof a === 'number' && typeof b === 'number') {
@@ -211,8 +146,8 @@ function validateOverrides(rawDiff: string): Partial<SynthPatch> | null {
     if (FORBIDDEN_KEYS.has(key)) return null;
     const val = (parsed as Record<string, unknown>)[key];
 
-    if (key in NUMERIC_BOUNDS) {
-      const [min, max] = NUMERIC_BOUNDS[key]!;
+    if (key in PATCH_NUMERIC_BOUNDS) {
+      const [min, max] = PATCH_NUMERIC_BOUNDS[key]!;
       if (typeof val !== 'number' || !Number.isFinite(val) || val < min || val > max) {
         return null;
       }
@@ -239,24 +174,7 @@ function validateOverrides(rawDiff: string): Partial<SynthPatch> | null {
       if (typeof val !== 'boolean') return null;
       out[key] = val;
     } else if (key === 'modMatrix') {
-      if (!Array.isArray(val) || val.length !== 4) return null;
-      for (const route of val) {
-        if (
-          route === null ||
-          typeof route !== 'object' ||
-          Array.isArray(route) ||
-          typeof (route as Record<string, unknown>).source !== 'string' ||
-          !VALID_MOD_SOURCES.has((route as Record<string, unknown>).source as ModMatrixSource) ||
-          typeof (route as Record<string, unknown>).target !== 'string' ||
-          !VALID_MOD_TARGETS.has((route as Record<string, unknown>).target as ModMatrixTarget) ||
-          typeof (route as Record<string, unknown>).amount !== 'number' ||
-          !Number.isFinite((route as Record<string, unknown>).amount as number) ||
-          ((route as Record<string, unknown>).amount as number) < -1 ||
-          ((route as Record<string, unknown>).amount as number) > 1
-        ) {
-          return null;
-        }
-      }
+      if (!isValidModMatrix(val)) return null;
       out[key] = val;
     } else {
       return null;

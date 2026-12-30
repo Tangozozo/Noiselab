@@ -155,7 +155,7 @@ export class HybridDspEngine {
   private readonly reverb: DarkFdnReverb;
   private readonly tape = new TapeDegradation();
 
-  constructor(sampleRate: number, initialPatch: SynthPatch) {
+  constructor(sampleRate: number, initialPatch: SynthPatch, maxGrainSec = 10) {
     this.sampleRate = clamp(sampleRate, 8000, 192000);
     this.targetPatch = { ...initialPatch };
     this.rng = createPRNG(`${initialPatch.engineVersion}:${initialPatch.family}:${initialPatch.seed}`);
@@ -176,7 +176,7 @@ export class HybridDspEngine {
     }));
 
     this.grainBufValidLen = Math.floor(this.sampleRate);
-    this.grainBuf = new Float32Array(Math.floor(this.sampleRate * 10));
+    this.grainBuf = new Float32Array(Math.floor(this.sampleRate * Math.max(1, maxGrainSec)));
     this.grains = Array.from({ length: 8 }, () => ({
       active: false,
       pos: 0,
@@ -763,7 +763,7 @@ export function renderPatchOffline(
   const left = new Float32Array(totalSamples);
   const right = new Float32Array(totalSamples);
 
-  const engine = new HybridDspEngine(sr, patch);
+  const engine = new HybridDspEngine(sr, patch, 1);
   engine.setActive(true);
 
   const blockSize = 128;
