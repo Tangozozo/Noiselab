@@ -5,7 +5,8 @@ import { HybridDspEngine } from '../synthesis/hybrid-dsp.ts';
 type WorkletMessage =
   | { type: 'patch'; patch: SynthPatch }
   | { type: 'active'; active: boolean }
-  | { type: 'record'; recording: boolean };
+  | { type: 'record'; recording: boolean }
+  | { type: 'recycle'; left: Float32Array; right: Float32Array };
 
 const FALLBACK_PATCH: SynthPatch = {
   engineVersion: ENGINE_VERSION,
@@ -54,16 +55,32 @@ const FALLBACK_PATCH: SynthPatch = {
   masterGain: 0.8,
 };
 
+const REC_CHUNK_SIZE = 4096;
+const REC_POOL_SIZE = 16;
+
+interface RecPair {
+  left: Float32Array;
+  right: Float32Array;
+}
+
 class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
   private engine: HybridDspEngine;
-  private recBufL = new Float32Array(4096);
-  private recBufR = new Float32Array(4096);
+  private readonly recPool: RecPair[] = [];
+  private activeRec: RecPair | null = null;
   private recOffset = 0;
   private recording = false;
 
   constructor() {
     super();
     this.engine = new HybridDspEngine(sampleRate, FALLBACK_PATCH);
+    for (let i = 0; i < REC_POOL_SIZE; i++) {
+      this.recPool.push({
+        left: new Float32Array(REC_CHUNK_SIZE),
+        right: new Float32Array(REC_CHUNK_SIZE),
+      });
+    }
+    this.activeRec = this.recPool.pop() ?? null;
+
     this.port.onmessage = (event: MessageEvent<WorkletMessage>) => {
       const msg = event.data;
       if (!msg || typeof msg !== 'object') return;
@@ -79,17 +96,31 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
         if (msg.recording) {
           this.recOffset = 0;
         }
+      } else if (msg.type === 'recycle') {
+        if (
+          msg.left instanceof Float32Array &&
+          msg.right instanceof Float32Array &&
+          msg.left.length === REC_CHUNK_SIZE &&
+          msg.right.length === REC_CHUNK_SIZE &&
+          this.recPool.length < REC_POOL_SIZE
+        ) {
+          this.recPool.push({ left: msg.left, right: msg.right });
+          if (!this.activeRec) {
+            this.activeRec = this.recPool.pop() ?? null;
+          }
+        }
       }
     };
   }
 
   private flushRecording(): void {
-    if (this.recOffset === 0) return;
-    const left = this.recBufL.slice(0, this.recOffset);
-    const right = this.recBufR.slice(0, this.recOffset);
+    if (this.recOffset === 0 || !this.activeRec) return;
+    const { left, right } = this.activeRec;
+    const length = this.recOffset;
     this.recOffset = 0;
+    this.activeRec = this.recPool.pop() ?? null;
     this.port.postMessage(
-      { type: 'record-chunk', left, right },
+      { type: 'record-chunk', left, right, length },
       [left.buffer as ArrayBuffer, right.buffer as ArrayBuffer],
     );
   }
@@ -103,13 +134,14 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
 
     this.engine.processBlock(outL, outR);
 
-    if (this.recording) {
+    if (this.recording && this.activeRec) {
       const len = outL.length;
       for (let i = 0; i < len; i++) {
-        this.recBufL[this.recOffset] = outL[i] ?? 0;
-        this.recBufR[this.recOffset] = outR[i] ?? 0;
+        if (!this.activeRec) break;
+        this.activeRec.left[this.recOffset] = outL[i] ?? 0;
+        this.activeRec.right[this.recOffset] = outR[i] ?? 0;
         this.recOffset++;
-        if (this.recOffset >= this.recBufL.length) {
+        if (this.recOffset >= REC_CHUNK_SIZE) {
           this.flushRecording();
         }
       }

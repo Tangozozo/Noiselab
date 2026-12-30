@@ -1,13 +1,13 @@
 <div align="center">
 
-[⬅ Portail Documentation](docs/README.md) · [README](../README.md) · [Architecture](ARCHITECTURE.md) · [Génération Procédurale](PROCEDURAL_GENERATION.md)
+[⬅ Portail Documentation](README.md) · [README](../README.md) · [Architecture](ARCHITECTURE.md) · [Génération Procédurale](PROCEDURAL_GENERATION.md)
 
 </div>
 
 # NoiseLab — Conception DSP (`V2.3`)
 
 <div align="center">
-  <img src="docs/assets/dsp-pipeline.svg" alt="Chaîne complète du moteur DSP NoiseLab" width="100%" />
+  <img src="assets/dsp-pipeline.svg" alt="Chaîne complète du moteur DSP NoiseLab" width="100%" />
 </div>
 
 `HybridDspEngine` (`src/synthesis/hybrid-dsp.ts`) est un moteur de synthèse stéréo **zéro allocation dynamique** partagé bit-à-bit entre l'`AudioWorklet` temps réel (`48 kHz`) et le moteur d'export hors-ligne (`renderPatchOffline`).

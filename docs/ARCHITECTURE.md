@@ -1,6 +1,6 @@
 <div align="center">
 
-[⬅ Portail Documentation](docs/README.md) · [README](../README.md) · [DSP Design](DSP_DESIGN.md) · [Génération Procédurale](PROCEDURAL_GENERATION.md) · [Visualisation 3D](VISUALIZATION_DESIGN.md)
+[⬅ Portail Documentation](README.md) · [README](../README.md) · [DSP Design](DSP_DESIGN.md) · [Génération Procédurale](PROCEDURAL_GENERATION.md) · [Visualisation 3D](VISUALIZATION_DESIGN.md)
 
 </div>
 

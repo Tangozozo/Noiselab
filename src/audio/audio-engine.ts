@@ -38,9 +38,21 @@ export class AudioEngine implements AudioEnginePort {
         this.analyser.connect(this.mediaDest);
 
         this.workletNode.port.onmessage = (event: MessageEvent) => {
-          const data = event.data as { type?: string; left?: Float32Array; right?: Float32Array } | null;
-          if (data?.type === 'record-chunk' && data.left && data.right && this.onRecordChunk) {
-            this.onRecordChunk(data.left, data.right);
+          const data = event.data as {
+            type?: string;
+            left?: Float32Array;
+            right?: Float32Array;
+            length?: number;
+          } | null;
+          if (data?.type === 'record-chunk' && data.left && data.right) {
+            const count = data.length ?? data.left.length;
+            if (this.onRecordChunk && count > 0) {
+              this.onRecordChunk(data.left.slice(0, count), data.right.slice(0, count));
+            }
+            this.workletNode?.port.postMessage(
+              { type: 'recycle', left: data.left, right: data.right },
+              [data.left.buffer as ArrayBuffer, data.right.buffer as ArrayBuffer],
+            );
           }
         };
       }

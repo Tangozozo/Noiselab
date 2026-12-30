@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { computeFeaturesFromFloatArrays } from '../src/audio/feature-extractor.ts';
-import { IndustrialResonancePrototype } from '../src/visualization/prototypes/proto-a-industrial-resonance.ts';
-import { DigitalCorruptionPrototype } from '../src/visualization/prototypes/proto-b-digital-corruption.ts';
-import { SonicMatterPrototype } from '../src/visualization/prototypes/proto-c-sonic-matter.ts';
+import { IndustrialResonancePrototype } from '../src/visualization/scenes/proto-a-industrial-resonance.ts';
+import { DigitalCorruptionPrototype } from '../src/visualization/scenes/proto-b-digital-corruption.ts';
+import { SonicMatterPrototype } from '../src/visualization/scenes/proto-c-sonic-matter.ts';
 import {
   applyVisualRouting,
   DEFAULT_VISUAL_ROUTING,

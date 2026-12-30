@@ -1,6 +1,6 @@
 <div align="center">
 
-[⬅ Portail Documentation](docs/README.md) · [README](../README.md) · [Architecture](ARCHITECTURE.md) · [Performance](PERFORMANCE_REPORT.md)
+[⬅ Portail Documentation](README.md) · [README](../README.md) · [Architecture](ARCHITECTURE.md) · [Compatibilité](COMPATIBILITY_MATRIX.md)
 
 </div>
 

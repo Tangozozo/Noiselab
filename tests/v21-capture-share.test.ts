@@ -4,6 +4,8 @@ import { ProceduralEngine } from '../src/procedural/procedural-engine.ts';
 import { encodeWavFloat32Channels, exportPatchToWav } from '../src/export/wav-exporter.ts';
 import { LiveAudioRecorder } from '../src/export/live-recorder.ts';
 import { decodeShareHash, encodeShareHash } from '../src/presets/url-share.ts';
+import { renderPatchOffline } from '../src/synthesis/hybrid-dsp.ts';
+import { analyzeStereoBuffer } from '../src/core/dsp-metrics.ts';
 
 function readAscii(bytes: Uint8Array, start: number, len: number): string {
   return String.fromCharCode(...bytes.slice(start, start + len));
@@ -137,5 +139,33 @@ describe('V2.1 — Share URL Hash (NL-015)', () => {
     expect(decodeShareHash('#v=1&f=industrial-machinery&s=bad\nseed&hz=50&t=0.5&g=0.5&c=0.5&sp=0.5&m=0.8')).toBeNull();
     expect(decodeShareHash('#v=1&f=industrial-machinery&s=abc&hz=9999&t=0.5&g=0.5&c=0.5&sp=0.5&m=0.8')).toBeNull();
     expect(decodeShareHash('#v=1&f=industrial-machinery&s=abc&hz=50&t=NaN&g=0.5&c=0.5&sp=0.5&m=0.8')).toBeNull();
+  });
+
+  it('preserves Mutate, AdvancedPanel and FREEZE overrides bit-for-bit via diff parameter d', () => {
+    const proc = new ProceduralEngine();
+    const baseline = proc.generate({ family: 'metallic-resonance', seed: 'share-diff', macros }).patch;
+    const mutated = proc.createVariation(baseline, 0.7, 'share-diff~v1').patch;
+    const edited = { ...mutated, fmIndex: 5.2, reverbFreeze: true, filterMode: 'hp' as const };
+    const editedBaseline = proc.generate({ family: edited.family, seed: edited.seed, macros }).patch;
+
+    const hash = encodeShareHash(edited.family, edited.seed, macros, edited, editedBaseline);
+    expect(hash).toContain('&d=');
+
+    const decoded = decodeShareHash(hash);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.overrides).toBeDefined();
+
+    const restoredBase = proc.generate({
+      family: decoded!.family,
+      seed: decoded!.seed,
+      macros: decoded!.macros,
+    }).patch;
+    const restored = { ...restoredBase, ...decoded!.overrides };
+
+    const b1 = renderPatchOffline(edited, 0.5, 48000);
+    const b2 = renderPatchOffline(restored, 0.5, 48000);
+    const m1 = analyzeStereoBuffer(b1.left, b1.right, 48000);
+    const m2 = analyzeStereoBuffer(b2.left, b2.right, 48000);
+    expect(m1.audioHash).toBe(m2.audioHash);
   });
 });

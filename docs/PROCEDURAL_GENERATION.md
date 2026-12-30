@@ -1,6 +1,6 @@
 <div align="center">
 
-[⬅ Portail Documentation](docs/README.md) · [README](../README.md) · [Architecture](ARCHITECTURE.md) · [DSP Design](DSP_DESIGN.md)
+[⬅ Portail Documentation](README.md) · [README](../README.md) · [Architecture](ARCHITECTURE.md) · [DSP Design](DSP_DESIGN.md)
 
 </div>
 

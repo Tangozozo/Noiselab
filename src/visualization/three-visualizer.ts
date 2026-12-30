@@ -10,10 +10,10 @@ import type {
   VisualPrototype,
   VisualPrototypeId,
   VisualRenderParams,
-} from './prototypes/visual-prototype.ts';
-import { IndustrialResonancePrototype } from './prototypes/proto-a-industrial-resonance.ts';
-import { DigitalCorruptionPrototype } from './prototypes/proto-b-digital-corruption.ts';
-import { SonicMatterPrototype } from './prototypes/proto-c-sonic-matter.ts';
+} from './scenes/visual-prototype.ts';
+import { IndustrialResonancePrototype } from './scenes/proto-a-industrial-resonance.ts';
+import { DigitalCorruptionPrototype } from './scenes/proto-b-digital-corruption.ts';
+import { SonicMatterPrototype } from './scenes/proto-c-sonic-matter.ts';
 import { clamp } from '../core/dsp-utils.ts';
 
 export type VisualBehaviorMode = 'auto' | VisualPrototypeId;
