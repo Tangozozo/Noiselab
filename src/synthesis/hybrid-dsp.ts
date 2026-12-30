@@ -128,8 +128,10 @@ export class HybridDspEngine {
   private fmPrevMod = 0;
   private ringPhase = 0;
 
-  // Micro-granular 4 pre-allocated slots + 1s wavetable
+  // Micro-granular 8 pre-allocated slots + up to 10s sample buffer
   private readonly grainBuf: Float32Array;
+  private grainBufValidLen: number;
+  private hasCustomGrainSample = false;
   private readonly grains: GrainSlot[];
   private grainSpawnTimer = 0;
 
@@ -168,8 +170,9 @@ export class HybridDspEngine {
       lp: new OnePoleLP(),
     }));
 
-    this.grainBuf = new Float32Array(Math.floor(this.sampleRate));
-    this.grains = Array.from({ length: 4 }, () => ({
+    this.grainBufValidLen = Math.floor(this.sampleRate);
+    this.grainBuf = new Float32Array(Math.floor(this.sampleRate * 10));
+    this.grains = Array.from({ length: 8 }, () => ({
       active: false,
       pos: 0,
       inc: 1,
@@ -262,8 +265,19 @@ export class HybridDspEngine {
       this.grains[g]!.active = false;
     }
 
-    // Regenerate 1s granular wavetable in-place around patch fundamental
-    const grainLen = this.grainBuf.length;
+    if (!this.hasCustomGrainSample) {
+      this.regenerateSynthGrainTable(patch);
+    }
+
+    if (!this.active) {
+      this.activeEnv = 0;
+      this.snapSmoothedTargets(patch);
+    }
+  }
+
+  private regenerateSynthGrainTable(patch: SynthPatch): void {
+    const grainLen = Math.min(this.grainBuf.length, Math.floor(this.sampleRate));
+    this.grainBufValidLen = grainLen;
     const fund = clamp(patch.baseFreqHz, 20, 440);
     const h1 = this.rng.range(1.4, 2.7);
     const h2 = this.rng.range(3.1, 5.9);
@@ -275,11 +289,39 @@ export class HybridDspEngine {
         Math.sin(TWO_PI * fund * h2 * t) * 0.2;
       this.grainBuf[n] = Math.tanh(tone * 1.8) * 0.7 + this.rng.bipolar() * 0.15;
     }
+  }
 
-    if (!this.active) {
-      this.activeEnv = 0;
-      this.snapSmoothedTargets(patch);
+  setGrainSample(samples: Float32Array): void {
+    const count = Math.min(samples.length, this.grainBuf.length);
+    if (count < 64) return;
+    this.grainBuf.set(samples.subarray(0, count), 0);
+    this.grainBufValidLen = count;
+    this.hasCustomGrainSample = true;
+    this.grainSpawnTimer = 0;
+    for (let g = 0; g < this.grains.length; g++) {
+      this.grains[g]!.active = false;
     }
+  }
+
+  clearGrainSample(): void {
+    this.hasCustomGrainSample = false;
+    this.grainSpawnTimer = 0;
+    for (let g = 0; g < this.grains.length; g++) {
+      this.grains[g]!.active = false;
+    }
+    this.regenerateSynthGrainTable(this.targetPatch);
+  }
+
+  fillActiveGrainPositions(out: number[]): number {
+    const valid = Math.max(1, this.grainBufValidLen);
+    let count = 0;
+    for (let g = 0; g < this.grains.length && count < out.length; g++) {
+      const slot = this.grains[g]!;
+      if (!slot.active) continue;
+      const norm = (((slot.pos % valid) + valid) % valid) / valid;
+      out[count++] = norm;
+    }
+    return count;
   }
 
   setActive(active: boolean): void {
@@ -341,7 +383,14 @@ export class HybridDspEngine {
     const fmFb = clamp(p.fmFeedback, 0, 0.85);
     const ringFreq = clamp(p.ringFreqHz, 5, 2000);
     const subDetune = clamp(p.subDetune, 0, 0.1);
-    const grainBufLen = this.grainBuf.length;
+    const grainBufLen = Math.max(64, this.grainBufValidLen);
+    const grainPos = clamp(p.grainPosition ?? 0.5, 0, 1);
+    const grainSpray = clamp(p.grainSpray ?? 0.35, 0, 1);
+    const grainDensity = clamp(p.grainDensity ?? 0.5, 0.1, 1);
+    const grainPitch = clamp(p.grainPitch ?? 1, 0.25, 2);
+    const grainDir = p.grainReverse ? -1 : 1;
+    const grainLenSamp = Math.max(128, Math.floor((clamp(p.grainSizeMs, 20, 400) / 1000) * sr));
+    const grainSpawnInterval = Math.max(128, Math.floor(sr * (0.24 - grainDensity * 0.21)));
 
     for (let i = 0; i < outL.length; i++) {
       this.activeEnv += (targetEnv - this.activeEnv) * ec;
@@ -496,7 +545,7 @@ export class HybridDspEngine {
         }
       }
 
-      // 6. Micro-granular 4 slots (only when grainMix > 0.001)
+      // 6. Granular 8 slots (sample or synthetic wavetable, only when grainMix > 0.001)
       let grainL = 0;
       let grainR = 0;
       if (this.sGrainMix > 0.001) {
@@ -505,15 +554,19 @@ export class HybridDspEngine {
             const slot = this.grains[g]!;
             if (!slot.active) {
               slot.active = true;
-              slot.pos = Math.floor(this.rng.next() * grainBufLen);
-              slot.inc = this.rng.pick(GRAIN_RATES) * (effFreq / 55);
+              const normPos = grainPos + this.rng.bipolar() * grainSpray * 0.5;
+              const wrappedNorm = ((normPos % 1) + 1) % 1;
+              slot.pos = wrappedNorm * grainBufLen;
+              slot.inc = this.hasCustomGrainSample
+                ? grainPitch * grainDir
+                : this.rng.pick(GRAIN_RATES) * (effFreq / 55) * grainPitch * grainDir;
               slot.age = 0;
-              slot.len = Math.max(128, Math.floor((clamp(p.grainSizeMs, 25, 250) / 1000) * sr));
+              slot.len = grainLenSamp;
               slot.pan = this.rng.range(0.15, 0.85);
               break;
             }
           }
-          this.grainSpawnTimer = Math.max(128, Math.floor(sr * 0.045));
+          this.grainSpawnTimer = grainSpawnInterval;
         }
         this.grainSpawnTimer--;
 
@@ -521,16 +574,21 @@ export class HybridDspEngine {
           const slot = this.grains[g]!;
           if (!slot.active) continue;
           const win = 0.5 * (1 - Math.cos((TWO_PI * slot.age) / slot.len));
-          const idx = Math.floor(slot.pos) % grainBufLen;
-          const sample = (this.grainBuf[idx < 0 ? idx + grainBufLen : idx] ?? 0) * win;
+          const wrapped = ((slot.pos % grainBufLen) + grainBufLen) % grainBufLen;
+          const idx0 = Math.floor(wrapped);
+          const idx1 = idx0 + 1 < grainBufLen ? idx0 + 1 : 0;
+          const frac = wrapped - idx0;
+          const s0 = this.grainBuf[idx0] ?? 0;
+          const s1 = this.grainBuf[idx1] ?? 0;
+          const sample = (s0 + frac * (s1 - s0)) * win;
           grainL += sample * (1 - slot.pan);
           grainR += sample * slot.pan;
           slot.pos += slot.inc;
           slot.age++;
           if (slot.age >= slot.len) slot.active = false;
         }
-        grainL *= this.sGrainMix * 0.55;
-        grainR *= this.sGrainMix * 0.55;
+        grainL *= this.sGrainMix * 0.42;
+        grainR *= this.sGrainMix * 0.42;
       }
 
       const sumL = (subL + noiseL + resL + fmOut + grainL) * 0.55;

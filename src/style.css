@@ -748,6 +748,52 @@ pre {
   }
 }
 
+.grain-toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.35rem;
+}
+
+.grain-sample-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.grain-sample-name {
+  font-size: 0.72rem;
+  color: var(--chrome);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grain-waveform {
+  width: 100%;
+  height: 56px;
+  display: block;
+  background: var(--obsidian);
+  border: 1px solid var(--steel-hi);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.grain-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem 0.6rem;
+}
+
+.grain-grid .field > span {
+  font-size: 0.72rem;
+  color: var(--chrome);
+}
+
+.grain-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
 /* Responsive fallback for narrow screens (< 1024px) */
 @media (max-width: 1024px) {
   .instrument-shell {

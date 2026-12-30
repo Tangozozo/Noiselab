@@ -49,7 +49,11 @@ const NUMERIC_BOUNDS: Record<string, readonly [number, number]> = {
   ringMix: [0, 1],
   ringFreqHz: [5, 2000],
   grainMix: [0, 1],
-  grainSizeMs: [25, 250],
+  grainSizeMs: [20, 400],
+  grainPosition: [0, 1],
+  grainSpray: [0, 1],
+  grainDensity: [0.1, 1],
+  grainPitch: [0.25, 2],
   modRate: [0.05, 15],
   modDepth: [0, 1],
   wowFlutter: [0, 1],
@@ -126,6 +130,9 @@ export function computePatchOverrides(actual: SynthPatch, baseline: SynthPatch):
   if (actual.humFreqHz !== baseline.humFreqHz) diff.humFreqHz = actual.humFreqHz;
   if (Boolean(actual.reverbFreeze) !== Boolean(baseline.reverbFreeze)) {
     diff.reverbFreeze = Boolean(actual.reverbFreeze);
+  }
+  if (Boolean(actual.grainReverse) !== Boolean(baseline.grainReverse)) {
+    diff.grainReverse = Boolean(actual.grainReverse);
   }
 
   return diff as Partial<SynthPatch>;
@@ -210,7 +217,7 @@ function validateOverrides(rawDiff: string): Partial<SynthPatch> | null {
     } else if (key === 'humFreqHz') {
       if (val !== 50 && val !== 60) return null;
       out[key] = val;
-    } else if (key === 'reverbFreeze') {
+    } else if (key === 'reverbFreeze' || key === 'grainReverse') {
       if (typeof val !== 'boolean') return null;
       out[key] = val;
     } else {

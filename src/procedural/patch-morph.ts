@@ -54,6 +54,11 @@ export function morphPatches(patchA: SynthPatch, patchB: SynthPatch, amount: num
 
     grainMix: lerp(patchA.grainMix, patchB.grainMix, t),
     grainSizeMs: lerp(patchA.grainSizeMs, patchB.grainSizeMs, t),
+    grainPosition: lerp(patchA.grainPosition ?? 0.5, patchB.grainPosition ?? 0.5, t),
+    grainSpray: lerp(patchA.grainSpray ?? 0.35, patchB.grainSpray ?? 0.35, t),
+    grainDensity: lerp(patchA.grainDensity ?? 0.5, patchB.grainDensity ?? 0.5, t),
+    grainPitch: lerp(patchA.grainPitch ?? 1, patchB.grainPitch ?? 1, t),
+    grainReverse: useBDiscrete ? Boolean(patchB.grainReverse) : Boolean(patchA.grainReverse),
 
     modMode: useBDiscrete ? patchB.modMode : patchA.modMode,
     modRate: lerp(patchA.modRate, patchB.modRate, t),

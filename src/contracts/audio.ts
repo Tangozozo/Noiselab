@@ -73,9 +73,14 @@ export interface SynthPatch {
   ringMix: number;      // [0..1]
   ringFreqHz: number;   // [5..2000]
 
-  // Micro-granular (optional per family, 4 pre-allocated slots)
-  grainMix: number;     // [0..1]
-  grainSizeMs: number;  // [25..250]
+  // Micro-granular (optional per family, 8 pre-allocated slots, up to 10s sample)
+  grainMix: number;       // [0..1]
+  grainSizeMs: number;    // [20..400]
+  grainPosition?: number; // [0..1]
+  grainSpray?: number;    // [0..1]
+  grainDensity?: number;  // [0.1..1]
+  grainPitch?: number;    // [0.25..2]
+  grainReverse?: boolean;
 
   // Modulation
   modMode: ModulatorMode;

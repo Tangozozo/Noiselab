@@ -6,7 +6,9 @@ type WorkletMessage =
   | { type: 'patch'; patch: SynthPatch }
   | { type: 'active'; active: boolean }
   | { type: 'record'; recording: boolean }
-  | { type: 'recycle'; left: Float32Array; right: Float32Array };
+  | { type: 'recycle'; left: Float32Array; right: Float32Array }
+  | { type: 'grain-sample'; samples: Float32Array }
+  | { type: 'grain-clear' };
 
 const FALLBACK_PATCH: SynthPatch = {
   engineVersion: ENGINE_VERSION,
@@ -70,6 +72,8 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
   private recOffset = 0;
   private recording = false;
   private droppedSamples = 0;
+  private readonly grainPosMsg: number[] = [0, 0, 0, 0, 0, 0, 0, 0];
+  private grainPosCounter = 0;
 
   constructor() {
     super();
@@ -114,6 +118,12 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
             this.activeRec = this.recPool.pop() ?? null;
           }
         }
+      } else if (msg.type === 'grain-sample') {
+        if (msg.samples instanceof Float32Array) {
+          this.engine.setGrainSample(msg.samples);
+        }
+      } else if (msg.type === 'grain-clear') {
+        this.engine.clearGrainSample();
       }
     };
   }
@@ -138,6 +148,15 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
     if (!outL || !outR) return true;
 
     this.engine.processBlock(outL, outR);
+
+    this.grainPosCounter += outL.length;
+    if (this.grainPosCounter >= 2400) {
+      this.grainPosCounter = 0;
+      const count = this.engine.fillActiveGrainPositions(this.grainPosMsg);
+      if (count > 0) {
+        this.port.postMessage({ type: 'grain-pos', count, positions: this.grainPosMsg });
+      }
+    }
 
     if (this.recording) {
       const len = outL.length;

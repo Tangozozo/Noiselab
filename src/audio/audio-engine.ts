@@ -8,6 +8,8 @@ export class AudioEngine implements AudioEnginePort {
   private mediaDest: MediaStreamAudioDestinationNode | null = null;
   private onRecordChunk: ((left: Float32Array, right: Float32Array) => void) | null = null;
   private onRecordDropped: ((droppedSamples: number) => void) | null = null;
+  private onGrainPositions: ((positions: readonly number[], count: number) => void) | null = null;
+  private loadedGrainSample: Float32Array | null = null;
   private status: AudioEngineState['status'] = 'idle';
   private errorMessage: string | undefined;
   private opId = 0;
@@ -45,6 +47,8 @@ export class AudioEngine implements AudioEnginePort {
             right?: Float32Array;
             length?: number;
             droppedSamples?: number;
+            count?: number;
+            positions?: number[];
           } | null;
           if (data?.type === 'record-chunk' && data.left && data.right) {
             const count = data.length ?? data.left.length;
@@ -60,6 +64,8 @@ export class AudioEngine implements AudioEnginePort {
             );
           } else if (data?.type === 'record-dropped' && typeof data.droppedSamples === 'number' && data.droppedSamples > 0) {
             this.onRecordDropped?.(data.droppedSamples);
+          } else if (data?.type === 'grain-pos' && Array.isArray(data.positions) && typeof data.count === 'number') {
+            this.onGrainPositions?.(data.positions, data.count);
           }
         };
       }
@@ -69,6 +75,10 @@ export class AudioEngine implements AudioEnginePort {
       }
 
       if (myOp !== this.opId) return;
+      if (this.loadedGrainSample) {
+        const copy = this.loadedGrainSample.slice();
+        this.workletNode?.port.postMessage({ type: 'grain-sample', samples: copy }, [copy.buffer as ArrayBuffer]);
+      }
       this.workletNode?.port.postMessage({ type: 'patch', patch });
       this.workletNode?.port.postMessage({ type: 'active', active: true });
       this.status = 'running';
@@ -124,6 +134,69 @@ export class AudioEngine implements AudioEnginePort {
     this.onRecordDropped = cb;
   }
 
+  setGrainPositionsListener(cb: ((positions: readonly number[], count: number) => void) | null): void {
+    this.onGrainPositions = cb;
+  }
+
+  loadGrainSample(samples: Float32Array): void {
+    this.loadedGrainSample = samples;
+    if (this.workletNode) {
+      const copy = samples.slice();
+      this.workletNode.port.postMessage({ type: 'grain-sample', samples: copy }, [copy.buffer as ArrayBuffer]);
+    }
+  }
+
+  clearGrainSample(): void {
+    this.loadedGrainSample = null;
+    this.workletNode?.port.postMessage({ type: 'grain-clear' });
+  }
+
+  async decodeAudioToMono(arrayBuffer: ArrayBuffer, maxSec = 10): Promise<Float32Array> {
+    const targetSr = this.ctx?.sampleRate ?? 48000;
+    const decodeCtx = this.ctx ?? new AudioContext({ sampleRate: targetSr });
+    const shouldClose = !this.ctx;
+    try {
+      const decoded = await decodeCtx.decodeAudioData(arrayBuffer.slice(0));
+      const maxLen = Math.min(decoded.length, Math.floor(maxSec * decoded.sampleRate));
+      let mono: Float32Array;
+
+      if (decoded.sampleRate !== targetSr) {
+        const outLen = Math.max(64, Math.floor((maxLen / decoded.sampleRate) * targetSr));
+        const off = new OfflineAudioContext(1, outLen, targetSr);
+        const src = off.createBufferSource();
+        src.buffer = decoded;
+        src.connect(off.destination);
+        src.start(0, 0, maxLen / decoded.sampleRate);
+        const rendered = await off.startRendering();
+        mono = rendered.getChannelData(0).slice();
+      } else {
+        mono = new Float32Array(maxLen);
+        const chCount = decoded.numberOfChannels;
+        for (let c = 0; c < chCount; c++) {
+          const chData = decoded.getChannelData(c);
+          for (let i = 0; i < maxLen; i++) {
+            mono[i] = (mono[i] ?? 0) + (chData[i] ?? 0) / chCount;
+          }
+        }
+      }
+
+      let peak = 0;
+      for (let i = 0; i < mono.length; i++) {
+        const a = Math.abs(mono[i] ?? 0);
+        if (a > peak) peak = a;
+      }
+      if (peak > 1e-4) {
+        const norm = 0.92 / peak;
+        for (let i = 0; i < mono.length; i++) {
+          mono[i] = (mono[i] ?? 0) * norm;
+        }
+      }
+      return mono;
+    } finally {
+      if (shouldClose) await decodeCtx.close();
+    }
+  }
+
   getAudioStream(): MediaStream | null {
     return this.mediaDest?.stream ?? null;
   }
@@ -140,6 +213,7 @@ export class AudioEngine implements AudioEnginePort {
     this.mediaDest = null;
     this.onRecordChunk = null;
     this.onRecordDropped = null;
+    this.onGrainPositions = null;
     this.ctx = null;
     this.status = 'idle';
   }

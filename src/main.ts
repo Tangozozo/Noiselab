@@ -13,6 +13,7 @@ import { PresetsPanel } from './ui/presets-panel.ts';
 import { CaptureController } from './ui/capture-controller.ts';
 import { MorphController } from './ui/morph-controller.ts';
 import { VisualControls } from './ui/visual-controls.ts';
+import { GranularPanel } from './ui/granular-panel.ts';
 import { decodeShareHash, encodeShareHash, type SharedUrlState } from './presets/url-share.ts';
 import { clamp } from './core/dsp-utils.ts';
 
@@ -45,6 +46,7 @@ const engineLed = document.getElementById('engine-led') as HTMLSpanElement;
 const rmsMeter = document.getElementById('rms-meter') as HTMLDivElement;
 const metricsOut = document.getElementById('metrics-out') as HTMLPreElement;
 const advContainer = document.getElementById('advanced-container') as HTMLDivElement;
+const granularContainer = document.getElementById('granular-container') as HTMLDivElement;
 const scopeCanvas = new ScopeCanvas(document.getElementById('scope-canvas') as HTMLCanvasElement);
 
 const layoutManager = new LayoutManager(
@@ -115,6 +117,7 @@ const advancedPanel = new AdvancedPanel(
   (nextPatch) => {
     const updated = patchCtrl.applyAdvancedEdit(nextPatch, false);
     syncMacroKnobsFromPatch(updated);
+    granularPanel.syncFromPatch(updated);
     audioEngine.updatePatch(updated);
     if (audioEngine.getState().status !== 'running') updateStatusUI();
   },
@@ -123,6 +126,25 @@ const advancedPanel = new AdvancedPanel(
     updateHistoryButtons();
   },
 );
+
+const granularPanel = new GranularPanel(granularContainer, {
+  audioEngine,
+  initialPatch,
+  onPatchLive: (nextPatch) => {
+    const updated = patchCtrl.applyAdvancedEdit(nextPatch, false);
+    advancedPanel.syncFromPatch(updated);
+    audioEngine.updatePatch(updated);
+    if (audioEngine.getState().status !== 'running') updateStatusUI();
+  },
+  onPatchCommit: (committedPatch) => {
+    patchCtrl.applyAdvancedEdit(committedPatch, true);
+    updateHistoryButtons();
+  },
+});
+
+audioEngine.setGrainPositionsListener((positions, count) => {
+  granularPanel.setActiveGrains(positions, count);
+});
 
 const presetsPanel = new PresetsPanel({
   getCurrentPatch: () => patchCtrl.getCurrentPatch(),
@@ -152,6 +174,7 @@ new MorphController({
     syncMacroKnobsFromPatch(updated);
     syncFreezeButton(Boolean(updated.reverbFreeze));
     advancedPanel.syncFromPatch(updated);
+    granularPanel.syncFromPatch(updated);
     audioEngine.updatePatch(updated);
     if (audioEngine.getState().status !== 'running') updateStatusUI();
   },
@@ -245,6 +268,7 @@ function applyPatchToUIAndEngine(patch: SynthPatch, pushHistory: boolean): void 
   syncMacroKnobsFromPatch(active);
   syncFreezeButton(Boolean(active.reverbFreeze));
   advancedPanel.syncFromPatch(active);
+  granularPanel.syncFromPatch(active);
   audioEngine.updatePatch(active);
   updateHistoryButtons();
   if (audioEngine.getState().status !== 'running') updateStatusUI();
@@ -295,6 +319,7 @@ function startMeterLoop(): void {
 function pushMacroChangesLive(): void {
   const next = patchCtrl.applyMacrosLive(readMacros());
   advancedPanel.syncFromPatch(next);
+  granularPanel.syncFromPatch(next);
   audioEngine.updatePatch(next);
   if (audioEngine.getState().status !== 'running') updateStatusUI();
 }
