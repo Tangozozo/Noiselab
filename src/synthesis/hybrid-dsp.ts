@@ -1,4 +1,4 @@
-import type { StereoBuffer, SynthPatch } from '../contracts/index.ts';
+import type { ModRoute, StereoBuffer, SynthPatch } from '../contracts/index.ts';
 import { createPRNG, type PRNG } from '../core/prng.ts';
 import {
   DcBlocker,
@@ -17,6 +17,7 @@ import {
   SampleAndHoldModulator,
 } from '../modulation/modulators.ts';
 import { DarkFdnReverb } from './dark-reverb.ts';
+import { TapeDegradation } from './tape-degradation.ts';
 
 interface GrainSlot {
   active: boolean;
@@ -91,6 +92,9 @@ export class HybridDspEngine {
   private sReverbMix = 0;
   private sReverbDecay = 0.72;
   private sReverbDamp = 0.55;
+  private sTapeWear = 0;
+  private sTapeHiss = 0;
+  private envFollow = 0;
 
   private active = false;
   private activeEnv = 0;
@@ -149,6 +153,7 @@ export class HybridDspEngine {
   private readonly delayBufR: Float32Array;
   private delayWriteIdx = 0;
   private readonly reverb: DarkFdnReverb;
+  private readonly tape = new TapeDegradation();
 
   constructor(sampleRate: number, initialPatch: SynthPatch) {
     this.sampleRate = clamp(sampleRate, 8000, 192000);
@@ -212,6 +217,8 @@ export class HybridDspEngine {
     this.sReverbMix = clamp(patch.reverbMix ?? 0, 0, 1);
     this.sReverbDecay = clamp(patch.reverbDecay ?? 0.72, 0.2, 0.98);
     this.sReverbDamp = clamp(patch.reverbDamp ?? 0.55, 0.05, 0.95);
+    this.sTapeWear = clamp(patch.tapeWear ?? 0, 0, 1);
+    this.sTapeHiss = clamp(patch.tapeHiss ?? 0, 0, 1);
   }
 
   /**
@@ -253,6 +260,8 @@ export class HybridDspEngine {
     this.delayBufL.fill(0);
     this.delayBufR.fill(0);
     this.reverb.reset();
+    this.tape.reset();
+    this.envFollow = 0;
 
     for (let r = 0; r < this.resLines.length; r++) {
       const line = this.resLines[r]!;
@@ -374,6 +383,9 @@ export class HybridDspEngine {
     const tReverbDecay = clamp(p.reverbDecay ?? 0.72, 0.2, 0.98);
     const tReverbDamp = clamp(p.reverbDamp ?? 0.55, 0.05, 0.95);
     const tReverbFreeze = Boolean(p.reverbFreeze);
+    const tTapeWear = clamp(p.tapeWear ?? 0, 0, 1);
+    const tTapeHiss = clamp(p.tapeHiss ?? 0, 0, 1);
+    const matrix: readonly ModRoute[] | undefined = p.modMatrix;
 
     const modDepth = clamp(p.modDepth, 0, 1);
     const modRate = clamp(p.modRate, 0.05, 15);
@@ -427,32 +439,116 @@ export class HybridDspEngine {
       this.sReverbMix += (tReverbMix - this.sReverbMix) * sc;
       this.sReverbDecay += (tReverbDecay - this.sReverbDecay) * sc;
       this.sReverbDamp += (tReverbDamp - this.sReverbDamp) * sc;
+      this.sTapeWear += (tTapeWear - this.sTapeWear) * sc;
+      this.sTapeHiss += (tTapeHiss - this.sTapeHiss) * sc;
 
       // 1. Modulation
       let rawModA = 0;
       let rawModB = 0;
+      let lorX = 0;
+      let lorY = 0;
+      let shVal = 0;
+      let lfoVal = 0;
+
       if (p.modMode === 'lorenz') {
         const l = this.lorenz.step(modRate, sr);
-        rawModA = l.x;
-        rawModB = l.y;
+        lorX = l.x;
+        lorY = l.y;
+        rawModA = lorX;
+        rawModB = lorY;
       } else if (p.modMode === 'sh') {
-        rawModA = this.sh.step(modRate, sr);
-        rawModB = rawModA;
+        shVal = this.sh.step(modRate, sr);
+        rawModA = shVal;
+        rawModB = shVal;
       } else {
-        rawModA = this.lfo.step(modRate, sr);
-        rawModB = rawModA;
+        lfoVal = this.lfo.step(modRate, sr);
+        rawModA = lfoVal;
+        rawModB = lfoVal;
       }
       this.sModA += (rawModA - this.sModA) * this.modSmoothCoeff;
       this.sModB += (rawModB - this.sModB) * this.modSmoothCoeff;
       const modA = this.sModA;
       const modB = this.sModB;
 
+      // 1b. 4-slot Modulation Matrix (0-alloc)
+      let mPitch = 0;
+      let mCutoff = 0;
+      let mRes = 0;
+      let mFm = 0;
+      let mGrainPos = 0;
+      let mDrive = 0;
+      let mRevMix = 0;
+      if (matrix) {
+        let lorDone = p.modMode === 'lorenz';
+        let shDone = p.modMode === 'sh';
+        let lfoDone = p.modMode === 'lfo';
+        for (let r = 0; r < matrix.length; r++) {
+          const route = matrix[r];
+          if (!route || route.source === 'none' || route.target === 'none' || route.amount === 0) {
+            continue;
+          }
+          let srcVal = 0;
+          if (route.source === 'lorenzX' || route.source === 'lorenzY') {
+            if (!lorDone) {
+              const l = this.lorenz.step(modRate, sr);
+              lorX = l.x;
+              lorY = l.y;
+              lorDone = true;
+            }
+            srcVal = route.source === 'lorenzX' ? lorX : lorY;
+          } else if (route.source === 'sh') {
+            if (!shDone) {
+              shVal = this.sh.step(modRate, sr);
+              shDone = true;
+            }
+            srcVal = shVal;
+          } else if (route.source === 'lfo') {
+            if (!lfoDone) {
+              lfoVal = this.lfo.step(modRate, sr);
+              lfoDone = true;
+            }
+            srcVal = lfoVal;
+          } else if (route.source === 'envFollow') {
+            srcVal = this.envFollow;
+          }
+          const delta = srcVal * clamp(route.amount, -1, 1);
+          switch (route.target) {
+            case 'pitch':
+              mPitch += delta;
+              break;
+            case 'cutoff':
+              mCutoff += delta;
+              break;
+            case 'resonance':
+              mRes += delta;
+              break;
+            case 'fmIndex':
+              mFm += delta;
+              break;
+            case 'grainPos':
+              mGrainPos += delta;
+              break;
+            case 'drive':
+              mDrive += delta;
+              break;
+            case 'reverbMix':
+              mRevMix += delta;
+              break;
+          }
+        }
+      }
+
       this.wowPhase += (TWO_PI * 0.42) / sr;
       if (this.wowPhase >= TWO_PI) this.wowPhase -= TWO_PI;
       const wow = Math.sin(this.wowPhase) * wowAmt;
 
-      const pitchFactor = 1 + (modA * modDepth * 0.04 + wow * 0.025);
+      const pitchFactor = 1 + (modA * modDepth * 0.04 + wow * 0.025 + mPitch * 0.35);
       const effFreq = clamp(this.sBaseFreq * pitchFactor, 18, 2200);
+      const effFmIdx = clamp(fmIdx + mFm * 4.0, 0, 8);
+      const effGrainPos = clamp(grainPos + mGrainPos * 0.5, 0, 1);
+      const effQ = clamp(this.sQ + mRes * 6.0, 0.5, 16);
+      const effDrive = clamp(this.sDrive + mDrive * 6.0, 1, 18);
+      const effRevMix = clamp(this.sReverbMix + mRevMix * 0.6, 0, 1);
 
       // 2. Sub-oscillator (PolyBLEP saw + soft sine sub)
       let subL = 0;
@@ -540,7 +636,7 @@ export class HybridDspEngine {
 
         this.fmCarPhase += (TWO_PI * effFreq) / sr;
         if (this.fmCarPhase >= TWO_PI) this.fmCarPhase -= TWO_PI;
-        const carSig = Math.sin(this.fmCarPhase + modSig * fmIdx * (1 + modB * modDepth * 0.45));
+        const carSig = Math.sin(this.fmCarPhase + modSig * effFmIdx * (1 + modB * modDepth * 0.45));
         fmOut = carSig * this.sFmMix * 0.65;
 
         if (this.sRingMix > 0.001) {
@@ -559,7 +655,7 @@ export class HybridDspEngine {
             const slot = this.grains[g]!;
             if (!slot.active) {
               slot.active = true;
-              const normPos = grainPos + this.rng.bipolar() * grainSpray * 0.5;
+              const normPos = effGrainPos + this.rng.bipolar() * grainSpray * 0.5;
               const wrappedNorm = ((normPos % 1) + 1) % 1;
               slot.pos = wrappedNorm * grainBufLen;
               slot.inc = this.hasCustomGrainSample
@@ -600,9 +696,9 @@ export class HybridDspEngine {
       const sumR = (subR + noiseR + resR + fmOut + grainR) * 0.55;
 
       // 7. ZDF SVF filter
-      const modCutoff = clamp(this.sCutoff * (1 + modB * modDepth * 0.65), 25, sr * 0.44);
-      const fL = this.svfL.process(sumL, modCutoff, this.sQ, sr, p.filterMode);
-      const fR = this.svfR.process(sumR, modCutoff * 1.05, this.sQ, sr, p.filterMode);
+      const modCutoff = clamp(this.sCutoff * (1 + modB * modDepth * 0.65 + mCutoff * 0.75), 25, sr * 0.44);
+      const fL = this.svfL.process(sumL, modCutoff, effQ, sr, p.filterMode);
+      const fR = this.svfR.process(sumR, modCutoff * 1.05, effQ, sr, p.filterMode);
 
       // 8. Bit-grit (sample-rate reduction) + Asymmetric Saturation + DC Blocker
       const holdStep = 1 + Math.floor(this.sBitGrit * 10);
@@ -615,8 +711,8 @@ export class HybridDspEngine {
       const gritL = fL * (1 - this.sBitGrit * 0.65) + this.heldL * (this.sBitGrit * 0.65);
       const gritR = fR * (1 - this.sBitGrit * 0.65) + this.heldR * (this.sBitGrit * 0.65);
 
-      const satL = this.dcL.process(asymmetricSaturate(gritL * 0.6, this.sDrive, this.sAsym));
-      const satR = this.dcR.process(asymmetricSaturate(gritR * 0.6, this.sDrive, this.sAsym));
+      const satL = this.dcL.process(asymmetricSaturate(gritL * 0.6, effDrive, this.sAsym));
+      const satR = this.dcR.process(asymmetricSaturate(gritR * 0.6, effDrive, this.sAsym));
 
       // 9. Stereo feedback delay (fractional linear interpolation)
       const dLen = this.delayBufL.length;
@@ -632,15 +728,26 @@ export class HybridDspEngine {
       let wetR = satR * (1 - this.sDelayMix * 0.45) + delR * this.sDelayMix;
 
       // 9b. Dark 4-line FDN Reverb + Freeze
-      if (this.sReverbMix > 0.001 || tReverbFreeze) {
+      if (effRevMix > 0.001 || tReverbFreeze) {
         this.reverb.processSample(wetL, wetR, this.sReverbDecay, this.sReverbDamp, tReverbFreeze);
-        wetL = wetL * (1 - this.sReverbMix * 0.45) + this.reverb.outL * this.sReverbMix;
-        wetR = wetR * (1 - this.sReverbMix * 0.45) + this.reverb.outR * this.sReverbMix;
+        wetL = wetL * (1 - effRevMix * 0.45) + this.reverb.outL * effRevMix;
+        wetR = wetR * (1 - effRevMix * 0.45) + this.reverb.outR * effRevMix;
       }
 
-      // 10. Safety ceiling (-0.3 dBFS) + anti-NaN/Inf
-      outL[i] = softLimit(sanitizeSample(wetL * this.sMasterGain * this.activeEnv));
-      outR[i] = softLimit(sanitizeSample(wetR * this.sMasterGain * this.activeEnv));
+      // 9c. Tape / Cassette degradation
+      if (this.sTapeWear > 0.001 || this.sTapeHiss > 0.001) {
+        this.tape.processSample(wetL, wetR, this.sTapeWear, this.sTapeHiss, w1, w2);
+        wetL = this.tape.outL;
+        wetR = this.tape.outR;
+      }
+
+      // 10. Safety ceiling (-0.3 dBFS) + anti-NaN/Inf + envelope follower
+      const finalL = softLimit(sanitizeSample(wetL * this.sMasterGain * this.activeEnv));
+      const finalR = softLimit(sanitizeSample(wetR * this.sMasterGain * this.activeEnv));
+      outL[i] = finalL;
+      outR[i] = finalR;
+      const absOut = 0.5 * (Math.abs(finalL) + Math.abs(finalR));
+      this.envFollow += (absOut - this.envFollow) * (absOut > this.envFollow ? 0.02 : 0.0008);
     }
   }
 }

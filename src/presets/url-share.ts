@@ -1,6 +1,8 @@
 import type {
   FilterMode,
   MacroParams,
+  ModMatrixSource,
+  ModMatrixTarget,
   ModulatorMode,
   SoundFamilyId,
   SynthPatch,
@@ -26,6 +28,17 @@ const VALID_FAMILIES = new Set<SoundFamilyId>([
 
 const VALID_FILTERS = new Set<FilterMode>(['lp', 'bp', 'hp']);
 const VALID_MODS = new Set<ModulatorMode>(['lorenz', 'sh', 'lfo']);
+const VALID_MOD_SOURCES = new Set<ModMatrixSource>(['none', 'lorenzX', 'lorenzY', 'sh', 'lfo', 'envFollow']);
+const VALID_MOD_TARGETS = new Set<ModMatrixTarget>([
+  'none',
+  'cutoff',
+  'resonance',
+  'pitch',
+  'fmIndex',
+  'grainPos',
+  'drive',
+  'reverbMix',
+]);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 const NUMERIC_BOUNDS: Record<string, readonly [number, number]> = {
@@ -68,6 +81,8 @@ const NUMERIC_BOUNDS: Record<string, readonly [number, number]> = {
   reverbMix: [0, 1],
   reverbDecay: [0.2, 0.98],
   reverbDamp: [0.05, 0.95],
+  tapeWear: [0, 1],
+  tapeHiss: [0, 1],
   masterGain: [0, 1],
 };
 
@@ -133,6 +148,9 @@ export function computePatchOverrides(actual: SynthPatch, baseline: SynthPatch):
   }
   if (Boolean(actual.grainReverse) !== Boolean(baseline.grainReverse)) {
     diff.grainReverse = Boolean(actual.grainReverse);
+  }
+  if (actual.modMatrix && JSON.stringify(actual.modMatrix) !== JSON.stringify(baseline.modMatrix)) {
+    diff.modMatrix = actual.modMatrix;
   }
 
   return diff as Partial<SynthPatch>;
@@ -219,6 +237,26 @@ function validateOverrides(rawDiff: string): Partial<SynthPatch> | null {
       out[key] = val;
     } else if (key === 'reverbFreeze' || key === 'grainReverse') {
       if (typeof val !== 'boolean') return null;
+      out[key] = val;
+    } else if (key === 'modMatrix') {
+      if (!Array.isArray(val) || val.length !== 4) return null;
+      for (const route of val) {
+        if (
+          route === null ||
+          typeof route !== 'object' ||
+          Array.isArray(route) ||
+          typeof (route as Record<string, unknown>).source !== 'string' ||
+          !VALID_MOD_SOURCES.has((route as Record<string, unknown>).source as ModMatrixSource) ||
+          typeof (route as Record<string, unknown>).target !== 'string' ||
+          !VALID_MOD_TARGETS.has((route as Record<string, unknown>).target as ModMatrixTarget) ||
+          typeof (route as Record<string, unknown>).amount !== 'number' ||
+          !Number.isFinite((route as Record<string, unknown>).amount as number) ||
+          ((route as Record<string, unknown>).amount as number) < -1 ||
+          ((route as Record<string, unknown>).amount as number) > 1
+        ) {
+          return null;
+        }
+      }
       out[key] = val;
     } else {
       return null;

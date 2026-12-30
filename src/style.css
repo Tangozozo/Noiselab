@@ -899,6 +899,32 @@ pre {
   width: 100%;
 }
 
+/* V3.3 Mod Matrix */
+.mod-matrix-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.mod-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.1fr auto;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.mod-row select {
+  font-size: 0.68rem;
+  padding: 0.28rem 0.25rem;
+}
+
+.mod-amt-val {
+  font-size: 0.68rem;
+  color: var(--cold-white);
+  min-width: 2.6rem;
+  text-align: right;
+}
+
 /* Responsive fallback for narrow screens (< 1024px) */
 @media (max-width: 1024px) {
   .instrument-shell {

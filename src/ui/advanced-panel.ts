@@ -1,4 +1,11 @@
-import type { FilterMode, ModulatorMode, SynthPatch } from '../contracts/index.ts';
+import type {
+  FilterMode,
+  ModMatrixSource,
+  ModMatrixTarget,
+  ModRoute,
+  ModulatorMode,
+  SynthPatch,
+} from '../contracts/index.ts';
 
 type NumericPatchKey = {
   [K in keyof SynthPatch]-?: NonNullable<SynthPatch[K]> extends number ? K : never;
@@ -95,9 +102,40 @@ const GROUPS: readonly GroupSpec[] = [
       { key: 'reverbMix', label: 'Reverb Mix', min: 0, max: 1, step: 0.01, decimals: 2, defaultValue: 0.25 },
       { key: 'reverbDecay', label: 'Reverb Decay', min: 0.2, max: 0.98, step: 0.01, decimals: 2, defaultValue: 0.72 },
       { key: 'reverbDamp', label: 'Reverb Damp', min: 0.05, max: 0.95, step: 0.01, decimals: 2, defaultValue: 0.55 },
+      { key: 'tapeWear', label: 'Tape Wear', min: 0, max: 1, step: 0.01, decimals: 2, defaultValue: 0 },
+      { key: 'tapeHiss', label: 'Tape Hiss', min: 0, max: 1, step: 0.01, decimals: 2, defaultValue: 0 },
     ],
   },
 ];
+
+const MOD_SOURCES: readonly { value: ModMatrixSource; label: string }[] = [
+  { value: 'none', label: 'Off' },
+  { value: 'lorenzX', label: 'Lorenz X' },
+  { value: 'lorenzY', label: 'Lorenz Y' },
+  { value: 'sh', label: 'S & H' },
+  { value: 'lfo', label: 'Sine LFO' },
+  { value: 'envFollow', label: 'Env Follow' },
+];
+
+const MOD_TARGETS: readonly { value: ModMatrixTarget; label: string }[] = [
+  { value: 'none', label: 'Off' },
+  { value: 'cutoff', label: 'Cutoff' },
+  { value: 'resonance', label: 'Resonance' },
+  { value: 'pitch', label: 'Pitch' },
+  { value: 'fmIndex', label: 'FM Index' },
+  { value: 'grainPos', label: 'Grain Pos' },
+  { value: 'drive', label: 'Drive' },
+  { value: 'reverbMix', label: 'Reverb Mix' },
+];
+
+function emptyModMatrix(): [ModRoute, ModRoute, ModRoute, ModRoute] {
+  return [
+    { source: 'none', target: 'none', amount: 0 },
+    { source: 'none', target: 'none', amount: 0 },
+    { source: 'none', target: 'none', amount: 0 },
+    { source: 'none', target: 'none', amount: 0 },
+  ];
+}
 
 export class AdvancedPanel {
   private readonly rangeControls = new Map<
@@ -107,6 +145,12 @@ export class AdvancedPanel {
   private readonly selectControls = new Map<'filterMode' | 'modMode', HTMLSelectElement>();
   private readonly tabButtons = new Map<string, HTMLButtonElement>();
   private readonly tabPanels = new Map<string, HTMLDivElement>();
+  private readonly matrixControls: {
+    src: HTMLSelectElement;
+    dst: HTMLSelectElement;
+    amt: HTMLInputElement;
+    valEl: HTMLSpanElement;
+  }[] = [];
   private currentPatch: SynthPatch;
 
   constructor(
@@ -216,6 +260,89 @@ export class AdvancedPanel {
       this.tabPanels.set(group.id, panel);
     }
 
+    // 5th tab: 4-slot Modulation Matrix
+    const modTabBtn = document.createElement('button');
+    modTabBtn.type = 'button';
+    modTabBtn.id = 'adv-tab-mod-matrix';
+    modTabBtn.className = 'adv-tab-btn';
+    modTabBtn.textContent = 'Mod Matrix';
+    modTabBtn.setAttribute('role', 'tab');
+    modTabBtn.setAttribute('aria-selected', 'false');
+    modTabBtn.addEventListener('click', () => this.activateTab('mod-matrix'));
+    tabBar.appendChild(modTabBtn);
+    this.tabButtons.set('mod-matrix', modTabBtn);
+
+    const modPanel = document.createElement('div');
+    modPanel.className = 'adv-group mod-matrix-list';
+    modPanel.setAttribute('role', 'tabpanel');
+    modPanel.hidden = true;
+
+    for (let slot = 0; slot < 4; slot++) {
+      const row = document.createElement('div');
+      row.className = 'mod-row';
+
+      const src = document.createElement('select');
+      src.id = `mod-src-${slot}`;
+      for (const opt of MOD_SOURCES) {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.label;
+        src.appendChild(o);
+      }
+
+      const dst = document.createElement('select');
+      dst.id = `mod-dst-${slot}`;
+      for (const opt of MOD_TARGETS) {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.label;
+        dst.appendChild(o);
+      }
+
+      const amt = document.createElement('input');
+      amt.id = `mod-amt-${slot}`;
+      amt.type = 'range';
+      amt.min = '-1';
+      amt.max = '1';
+      amt.step = '0.05';
+      amt.value = '0';
+
+      const valEl = document.createElement('span');
+      valEl.id = `mod-amt-val-${slot}`;
+      valEl.className = 'mod-amt-val';
+      valEl.textContent = '0.00';
+
+      const pushMatrix = (commit: boolean) => {
+        const nextMat = (this.currentPatch.modMatrix ?? emptyModMatrix()).map((r) => ({ ...r })) as [
+          ModRoute,
+          ModRoute,
+          ModRoute,
+          ModRoute,
+        ];
+        nextMat[slot] = {
+          source: src.value as ModMatrixSource,
+          target: dst.value as ModMatrixTarget,
+          amount: Number(amt.value),
+        };
+        valEl.textContent = Number(amt.value).toFixed(2);
+        this.currentPatch = { ...this.currentPatch, modMatrix: nextMat };
+        onPatchChange({ ...this.currentPatch });
+        if (commit) onPatchCommit?.({ ...this.currentPatch });
+      };
+
+      src.addEventListener('change', () => pushMatrix(true));
+      dst.addEventListener('change', () => pushMatrix(true));
+      amt.addEventListener('input', () => pushMatrix(false));
+      amt.addEventListener('change', () => onPatchCommit?.({ ...this.currentPatch }));
+
+      row.append(src, dst, amt, valEl);
+      modPanel.appendChild(row);
+      this.matrixControls.push({ src, dst, amt, valEl });
+    }
+
+    body.appendChild(modPanel);
+    this.tabPanels.set('mod-matrix', modPanel);
+
     container.append(tabBar, body);
     this.activateTab(GROUPS[0]!.id);
     this.syncFromPatch(initialPatch);
@@ -242,6 +369,15 @@ export class AdvancedPanel {
       const val = patch[key] ?? ctrl.spec.defaultValue ?? ctrl.spec.min;
       ctrl.input.value = String(val);
       ctrl.valEl.textContent = val.toFixed(ctrl.spec.decimals);
+    }
+    const matrix = patch.modMatrix ?? emptyModMatrix();
+    for (let i = 0; i < this.matrixControls.length; i++) {
+      const ctrl = this.matrixControls[i]!;
+      const route = matrix[i] ?? { source: 'none', target: 'none', amount: 0 };
+      ctrl.src.value = route.source;
+      ctrl.dst.value = route.target;
+      ctrl.amt.value = String(route.amount);
+      ctrl.valEl.textContent = route.amount.toFixed(2);
     }
   }
 }

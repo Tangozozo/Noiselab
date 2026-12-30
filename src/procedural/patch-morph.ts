@@ -64,6 +64,7 @@ export function morphPatches(patchA: SynthPatch, patchB: SynthPatch, amount: num
     modRate: lerp(patchA.modRate, patchB.modRate, t),
     modDepth: lerp(patchA.modDepth, patchB.modDepth, t),
     wowFlutter: lerp(patchA.wowFlutter, patchB.wowFlutter, t),
+    modMatrix: useBDiscrete ? patchB.modMatrix : patchA.modMatrix,
 
     filterMode: useBDiscrete ? patchB.filterMode : patchA.filterMode,
     cutoffHz: logLerp(patchA.cutoffHz, patchB.cutoffHz, t),
@@ -79,6 +80,8 @@ export function morphPatches(patchA: SynthPatch, patchB: SynthPatch, amount: num
     reverbDecay: lerp(patchA.reverbDecay ?? 0.72, patchB.reverbDecay ?? 0.72, t),
     reverbDamp: lerp(patchA.reverbDamp ?? 0.55, patchB.reverbDamp ?? 0.55, t),
     reverbFreeze: useBDiscrete ? Boolean(patchB.reverbFreeze) : Boolean(patchA.reverbFreeze),
+    tapeWear: lerp(patchA.tapeWear ?? 0, patchB.tapeWear ?? 0, t),
+    tapeHiss: lerp(patchA.tapeHiss ?? 0, patchB.tapeHiss ?? 0, t),
     masterGain: lerp(patchA.masterGain, patchB.masterGain, t),
   };
 }

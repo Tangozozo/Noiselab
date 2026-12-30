@@ -4,6 +4,8 @@ import {
   PRESET_FORMAT_VERSION,
   type FilterMode,
   type MacroParams,
+  type ModMatrixSource,
+  type ModMatrixTarget,
   type ModulatorMode,
   type PresetSchemaV1,
   type PresetValidationResult,
@@ -26,7 +28,35 @@ const VALID_FAMILIES = new Set<SoundFamilyId>([
 
 const VALID_FILTERS = new Set<FilterMode>(['lp', 'bp', 'hp']);
 const VALID_MODS = new Set<ModulatorMode>(['lorenz', 'sh', 'lfo']);
+const VALID_MOD_SOURCES = new Set<ModMatrixSource>(['none', 'lorenzX', 'lorenzY', 'sh', 'lfo', 'envFollow']);
+const VALID_MOD_TARGETS = new Set<ModMatrixTarget>([
+  'none',
+  'cutoff',
+  'resonance',
+  'pitch',
+  'fmIndex',
+  'grainPos',
+  'drive',
+  'reverbMix',
+]);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function isValidModMatrix(val: unknown): boolean {
+  if (!Array.isArray(val) || val.length !== 4) return false;
+  for (const item of val) {
+    if (!isRecord(item)) return false;
+    if (
+      typeof item.source !== 'string' ||
+      !VALID_MOD_SOURCES.has(item.source as ModMatrixSource) ||
+      typeof item.target !== 'string' ||
+      !VALID_MOD_TARGETS.has(item.target as ModMatrixTarget) ||
+      !isFiniteInRange(item.amount, -1, 1)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 function hasForbiddenKeys(obj: unknown, depth = 0): boolean {
   if (depth > 8 || obj === null || typeof obj !== 'object') return false;
@@ -177,6 +207,9 @@ export function validatePresetJson(rawText: string): PresetValidationResult {
     p.reverbDecay === undefined || isFiniteInRange(p.reverbDecay, 0.2, 0.98),
     p.reverbDamp === undefined || isFiniteInRange(p.reverbDamp, 0.05, 0.95),
     p.reverbFreeze === undefined || typeof p.reverbFreeze === 'boolean',
+    p.tapeWear === undefined || isFiniteInRange(p.tapeWear, 0, 1),
+    p.tapeHiss === undefined || isFiniteInRange(p.tapeHiss, 0, 1),
+    p.modMatrix === undefined || isValidModMatrix(p.modMatrix),
     isFiniteInRange(p.masterGain, 0, 1),
   ];
 

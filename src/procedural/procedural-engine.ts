@@ -313,6 +313,8 @@ export class ProceduralEngine implements ProceduralEnginePort {
       reverbDecay: 0.74,
       reverbDamp: 0.55,
       reverbFreeze: false,
+      tapeWear: 0,
+      tapeHiss: 0,
       masterGain: 0.82,
     };
 
@@ -371,6 +373,8 @@ export class ProceduralEngine implements ProceduralEnginePort {
           reverbMix: 0.4,
           reverbDecay: 0.82,
           reverbDamp: 0.62,
+          tapeWear: 0.35,
+          tapeHiss: 0.18,
         };
       case 'radio-transmission':
         return {

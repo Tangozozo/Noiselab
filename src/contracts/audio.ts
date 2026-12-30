@@ -24,6 +24,23 @@ export type SoundFamilyId =
 export type FilterMode = 'lp' | 'bp' | 'hp';
 export type ModulatorMode = 'lorenz' | 'sh' | 'lfo';
 
+export type ModMatrixSource = 'none' | 'lorenzX' | 'lorenzY' | 'sh' | 'lfo' | 'envFollow';
+export type ModMatrixTarget =
+  | 'none'
+  | 'cutoff'
+  | 'resonance'
+  | 'pitch'
+  | 'fmIndex'
+  | 'grainPos'
+  | 'drive'
+  | 'reverbMix';
+
+export interface ModRoute {
+  source: ModMatrixSource;
+  target: ModMatrixTarget;
+  amount: number; // [-1..1]
+}
+
 /** High-level musical macros exposed to the user. */
 export interface MacroParams {
   /** Base pitch / fundamental frequency in Hz [20..880]. */
@@ -87,6 +104,7 @@ export interface SynthPatch {
   modRate: number;      // [0.05..15]
   modDepth: number;     // [0..1]
   wowFlutter: number;   // [0..1]
+  modMatrix?: [ModRoute, ModRoute, ModRoute, ModRoute];
 
   // Filter & Non-linearities
   filterMode: FilterMode;
@@ -104,6 +122,8 @@ export interface SynthPatch {
   reverbDecay?: number; // [0.2..0.98]
   reverbDamp?: number;  // [0.05..0.95]
   reverbFreeze?: boolean;
+  tapeWear?: number;    // [0..1]
+  tapeHiss?: number;    // [0..1]
   masterGain: number;   // [0..1]
 }
 
