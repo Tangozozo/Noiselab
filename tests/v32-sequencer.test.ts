@@ -4,6 +4,7 @@ import {
   applySemitoneOffset,
   generateEuclideanPattern,
   stepIntervalMs,
+  stepIntervalSamples,
 } from '../src/procedural/step-sequencer.ts';
 import { HybridDspEngine } from '../src/synthesis/hybrid-dsp.ts';
 import { ProceduralEngine } from '../src/procedural/procedural-engine.ts';
@@ -30,6 +31,9 @@ describe('V3.2 — Euclidean Step Sequencer & Trigger DSP', () => {
     expect(stepIntervalMs(120, 1)).toBeCloseTo(125, 5);
     expect(stepIntervalMs(120, 2)).toBeCloseTo(62.5, 5);
     expect(stepIntervalMs(120, 0.5)).toBeCloseTo(250, 5);
+    expect(stepIntervalSamples(120, 1, 48000)).toBe(6000);
+    expect(stepIntervalSamples(120, 2, 48000)).toBe(3000);
+    expect(stepIntervalSamples(96, 1, 48000)).toBe(7500);
 
     expect(applySemitoneOffset(55, 12)).toBeCloseTo(110, 4);
     expect(applySemitoneOffset(110, -12)).toBeCloseTo(55, 4);

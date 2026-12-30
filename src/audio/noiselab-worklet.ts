@@ -1,5 +1,6 @@
 /// <reference path="./worklet-globals.d.ts" />
 import { ENGINE_VERSION, type SynthPatch } from '../contracts/index.ts';
+import { stepIntervalSamples, type SeqDivision } from '../procedural/step-sequencer.ts';
 import { HybridDspEngine } from '../synthesis/hybrid-dsp.ts';
 
 type WorkletMessage =
@@ -9,7 +10,8 @@ type WorkletMessage =
   | { type: 'recycle'; left: Float32Array; right: Float32Array }
   | { type: 'grain-sample'; samples: Float32Array }
   | { type: 'grain-clear' }
-  | { type: 'trigger'; accent: boolean };
+  | { type: 'trigger'; accent: boolean }
+  | { type: 'seq-config'; running: boolean; bpm: number; division: SeqDivision; states?: number[] };
 
 const FALLBACK_PATCH: SynthPatch = {
   engineVersion: ENGINE_VERSION,
@@ -75,6 +77,11 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
   private droppedSamples = 0;
   private readonly grainPosMsg: number[] = [0, 0, 0, 0, 0, 0, 0, 0];
   private grainPosCounter = 0;
+  private seqRunning = false;
+  private seqStepSamples = Math.round((15 / 96) * sampleRate);
+  private seqSampleCounter = 0;
+  private seqStepIndex = -1;
+  private readonly seqActive = new Uint8Array(16);
 
   constructor() {
     super();
@@ -127,6 +134,23 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
         this.engine.clearGrainSample();
       } else if (msg.type === 'trigger') {
         this.engine.triggerStrike(Boolean(msg.accent));
+      } else if (msg.type === 'seq-config') {
+        this.seqStepSamples = stepIntervalSamples(msg.bpm, msg.division, sampleRate);
+        if (Array.isArray(msg.states)) {
+          const n = Math.min(16, msg.states.length);
+          for (let i = 0; i < n; i++) {
+            this.seqActive[i] = msg.states[i] ?? 0;
+          }
+        }
+        const nextRunning = Boolean(msg.running);
+        if (nextRunning && !this.seqRunning) {
+          this.seqStepIndex = -1;
+          this.seqSampleCounter = this.seqStepSamples;
+        } else if (!nextRunning) {
+          this.seqStepIndex = -1;
+          this.seqSampleCounter = 0;
+        }
+        this.seqRunning = nextRunning;
       }
     };
   }
@@ -151,6 +175,19 @@ class NoiseLabWorkletProcessor extends AudioWorkletProcessor {
     if (!outL || !outR) return true;
 
     this.engine.processBlock(outL, outR);
+
+    if (this.seqRunning) {
+      this.seqSampleCounter += outL.length;
+      if (this.seqSampleCounter >= this.seqStepSamples) {
+        this.seqSampleCounter -= this.seqStepSamples;
+        this.seqStepIndex = (this.seqStepIndex + 1) & 15;
+        const st = this.seqActive[this.seqStepIndex] ?? 0;
+        if (st > 0) {
+          this.engine.triggerStrike(st === 2);
+        }
+        this.port.postMessage({ type: 'seq-tick', stepIndex: this.seqStepIndex });
+      }
+    }
 
     this.grainPosCounter += outL.length;
     if (this.grainPosCounter >= 2400) {

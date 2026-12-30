@@ -48,6 +48,12 @@ export function stepIntervalMs(bpm: number, division: SeqDivision): number {
   return 15000 / (safeBpm * division);
 }
 
+export function stepIntervalSamples(bpm: number, division: SeqDivision, sampleRate: number): number {
+  const safeBpm = clamp(bpm, 30, 180);
+  const safeDiv = division > 0 ? division : 1;
+  return Math.max(64, Math.round((15 / (safeBpm * safeDiv)) * sampleRate));
+}
+
 export function applySemitoneOffset(baseFreqHz: number, semitones: number): number {
   return clamp(baseFreqHz * Math.pow(2, clamp(semitones, -12, 12) / 12), 20, 880);
 }

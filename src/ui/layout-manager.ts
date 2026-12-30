@@ -94,6 +94,36 @@ export class LayoutManager {
       };
       splitter.addEventListener('pointerup', end);
       splitter.addEventListener('pointercancel', end);
+
+      splitter.addEventListener('keydown', (e) => {
+        const step = e.shiftKey ? 40 : 16;
+        let handled = true;
+        if (e.key === 'ArrowLeft') {
+          if (side === 'left') {
+            this.leftW = clamp(this.leftW - step, 220, 580);
+          } else {
+            const maxRight = Math.max(240, this.cockpit.clientWidth - this.leftW - 212);
+            this.rightW = clamp(this.rightW + step, 240, Math.min(600, maxRight));
+          }
+        } else if (e.key === 'ArrowRight') {
+          if (side === 'left') {
+            const maxLeft = Math.max(220, this.cockpit.clientWidth - this.rightW - 212);
+            this.leftW = clamp(this.leftW + step, 220, Math.min(580, maxLeft));
+          } else {
+            this.rightW = clamp(this.rightW - step, 240, 600);
+          }
+        } else if (e.key === 'Home') {
+          if (side === 'left') this.leftW = DEFAULT_LEFT_W;
+          else this.rightW = DEFAULT_RIGHT_W;
+        } else {
+          handled = false;
+        }
+        if (handled) {
+          e.preventDefault();
+          this.applyWidths();
+          this.saveLayout();
+        }
+      });
     };
 
     attach(this.splitterLeft, 'left');

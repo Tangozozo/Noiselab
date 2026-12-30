@@ -7,10 +7,26 @@
     <meta property="og:title" content="NoiseLab — Instrument de Synthèse Procédurale & Audiovisuel" />
     <meta property="og:description" content="Synthétiseur procédural temps réel (AudioWorklet), 8 familles sonores, 3 moteurs 3D GLSL, export WAV 16/32-bit, capture WebM et partage par URL." />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://tangozozo.github.io/Noiselab/og-image.png" />
+    <link rel="canonical" href="https://tangozozo.github.io/Noiselab/" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; font-src 'self';" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23050608' stroke='%23f97316' stroke-width='2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='13' fill='%23f97316'%3ENL%3C/text%3E%3C/svg%3E" />
     <title>NoiseLab — Instrument de Synthèse Procédurale &amp; Audiovisuel</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "NoiseLab",
+        "url": "https://tangozozo.github.io/Noiselab/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Web Browser",
+        "inLanguage": "fr",
+        "description": "Instrument numérique expérimental de synthèse sonore procédurale dark ambient/industrial, reverb FDN Freeze, morphing A↔B et visualisation 3D WebGL/GLSL temps réel."
+      }
+    </script>
   </head>
   <body class="mode-direct">
+    <a class="skip-link" href="#main-stage">Aller à la scène 3D</a>
     <div class="instrument-shell">
       <header class="topbar">
         <div class="brand-block">
@@ -46,7 +62,7 @@
         <aside id="rack-left" class="rack rack-left" aria-label="Génération et gestion de patchs">
           <section class="module" data-module-id="proc">
             <div class="module-head">
-              <span class="module-tag">01 // PROCEDURAL ENGINE</span>
+              <h2 class="module-tag">01 // PROCEDURAL ENGINE</h2>
               <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
             </div>
 
@@ -83,7 +99,7 @@
               </div>
 
               <div class="field">
-                <label>Historique A/B</label>
+                <span class="field-label">Historique A/B</span>
                 <div class="row-2">
                   <button id="btn-undo" class="btn" type="button" disabled>Undo</button>
                   <button id="btn-redo" class="btn" type="button" disabled>Redo</button>
@@ -108,18 +124,18 @@
 
           <section class="module lab-only" data-module-id="presets">
             <div class="module-head">
-              <span class="module-tag">02 // PRESETS (.NOISELAB.JSON)</span>
+              <h2 class="module-tag">02 // PRESETS (.NOISELAB.JSON)</h2>
               <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
             </div>
             <div class="stack">
               <div class="row-inline">
-                <input id="preset-name" type="text" placeholder="Nom du preset..." maxlength="64" />
+                <input id="preset-name" type="text" placeholder="Nom du preset..." maxlength="64" aria-label="Nom du preset" />
                 <button id="btn-preset-save" class="btn" type="button">Sauver</button>
               </div>
               <div class="row-inline">
-                <select id="preset-list" class="grow-select"></select>
+                <select id="preset-list" class="grow-select" aria-label="Liste des presets"></select>
                 <button id="btn-preset-load" class="btn" type="button">Charger</button>
-                <button id="btn-preset-del" class="btn" type="button" title="Supprimer">✕</button>
+                <button id="btn-preset-del" class="btn" type="button" title="Supprimer" aria-label="Supprimer le preset sélectionné">✕</button>
               </div>
               <div class="row-2">
                 <button id="btn-preset-export" class="btn" type="button">Export .json</button>
@@ -134,7 +150,7 @@
 
           <section class="module lab-only" data-module-id="export">
             <div class="module-head">
-              <span class="module-tag">03 // EXPORT WAV AVANCÉ</span>
+              <h2 class="module-tag">03 // EXPORT WAV AVANCÉ</h2>
               <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
             </div>
             <div class="export-opts">
@@ -173,20 +189,20 @@
 
           <section class="module lab-only" data-module-id="telemetry">
             <div class="module-head">
-              <span class="module-tag">04 // TELEMETRY (ESPACE = PLAY)</span>
+              <h2 class="module-tag">04 // TELEMETRY (ESPACE = PLAY)</h2>
               <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
             </div>
             <pre id="metrics-out">Cliquez sur "Start Audio" puis sculptez le son en direct.</pre>
           </section>
         </aside>
 
-        <div id="splitter-left" class="splitter" role="separator" aria-orientation="vertical" aria-label="Redimensionner panneau gauche"></div>
+        <div id="splitter-left" class="splitter" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Redimensionner panneau gauche"></div>
 
         <!-- STAGE CENTRAL : 3D PLEIN CADRE + OVERLAYS HUD -->
-        <section class="stage-center" aria-label="Visualisation 3D centrale">
+        <main id="main-stage" class="stage-center" tabindex="-1" aria-label="Visualisation 3D centrale">
           <div class="stage-top-hud">
             <span id="vis-telemetry" class="vis-telemetry">Espace: Play/Stop · Glisser: Orbite · Molette: Zoom</span>
-            <canvas id="scope-canvas" class="scope-canvas" width="210" height="32" aria-label="Oscilloscope temps réel"></canvas>
+            <canvas id="scope-canvas" class="scope-canvas" width="210" height="32" tabindex="0" role="button" aria-pressed="false" aria-label="Oscilloscope temps réel, basculer WAVE ou SPEC"></canvas>
           </div>
 
           <div class="stage-viewport">
@@ -328,15 +344,15 @@
               <button id="btn-reset-cam" class="btn" type="button">Reset Cam</button>
             </div>
           </div>
-        </section>
+        </main>
 
         <!-- RACK DROIT : SOUND DESIGN MACROS & ADVANCED DSP -->
-        <div id="splitter-right" class="splitter" role="separator" aria-orientation="vertical" aria-label="Redimensionner panneau droit"></div>
+        <div id="splitter-right" class="splitter" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Redimensionner panneau droit"></div>
 
         <aside id="rack-right" class="rack rack-right" aria-label="Paramètres sonores et DSP">
           <section class="module" data-module-id="sound">
             <div class="module-head">
-              <span class="module-tag">05 // SOUND DESIGN (ROTARY)</span>
+              <h2 class="module-tag">05 // SOUND DESIGN (ROTARY)</h2>
               <span class="drag-handle" title="Glisser pour déplacer ce module">⋮⋮</span>
             </div>
             <div id="knobs-grid" class="knobs-grid"></div>

@@ -47,6 +47,9 @@ export class VisualControls {
 
   constructor(initialFamily: SoundFamilyId) {
     this.pendingFamily = initialFamily;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      this.autoOrbitCheck.checked = false;
+    }
     this.pendingConfig = this.readConfig();
     this.pendingRouting = this.readRouting();
     this.bindEvents();

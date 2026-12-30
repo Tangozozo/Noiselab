@@ -200,17 +200,13 @@ const sequencerDrawer = new SequencerDrawer({
   onStep: (_stepIndex, step, autoTarget) => {
     if (autoTarget === 'morph') {
       morphController.setMorphNormalized(step.autoValue);
-      if (step.active) {
-        audioEngine.triggerStrike(step.accent);
-        if (step.pitchSemi !== 0) {
-          knobFreq.setValue(Math.round(clamp(applySemitoneOffset(seqBaseFreqHz, step.pitchSemi), 24, 440)));
-          pushMacroChangesLive();
-        }
+      if (step.active && step.pitchSemi !== 0) {
+        knobFreq.setValue(Math.round(clamp(applySemitoneOffset(seqBaseFreqHz, step.pitchSemi), 24, 440)));
+        pushMacroChangesLive();
       }
       return;
     }
     if (step.active) {
-      audioEngine.triggerStrike(step.accent);
       if (step.pitchSemi !== 0) {
         knobFreq.setValue(Math.round(clamp(applySemitoneOffset(seqBaseFreqHz, step.pitchSemi), 24, 440)));
       } else {
@@ -224,7 +220,10 @@ const sequencerDrawer = new SequencerDrawer({
       pushMacroChangesLive();
     }
   },
+  onConfigChange: (cfg) => audioEngine.setSequencerConfig(cfg),
 });
+
+audioEngine.setSeqTickListener((stepIndex) => sequencerDrawer.handleWorkletTick(stepIndex));
 
 const macroKnobMap: Record<MacroKey, RotaryKnob> = {
   baseFreqHz: knobFreq,

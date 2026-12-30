@@ -16,10 +16,19 @@ export class ScopeCanvas {
     this.ctx = canvas.getContext('2d');
     this.canvas.style.cursor = 'pointer';
     this.canvas.title = 'Cliquer pour basculer WAVE / SPEC (20 Hz – 16 kHz)';
-    this.canvas.addEventListener('click', () => {
-      this.mode = this.mode === 'wave' ? 'spec' : 'wave';
+    this.canvas.addEventListener('click', () => this.toggleMode());
+    this.canvas.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        this.toggleMode();
+      }
     });
     this.drawIdle();
+  }
+
+  toggleMode(): void {
+    this.mode = this.mode === 'wave' ? 'spec' : 'wave';
+    this.canvas.setAttribute('aria-pressed', String(this.mode === 'spec'));
   }
 
   getMode(): ScopeMode {

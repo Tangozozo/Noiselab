@@ -1,4 +1,5 @@
 import type { AudioEnginePort, AudioEngineState, SynthPatch } from '../contracts/index.ts';
+import type { SeqDivision } from '../procedural/step-sequencer.ts';
 import workletUrl from './noiselab-worklet.ts?worker&url';
 
 export function mixAndNormalizeMono(channels: readonly Float32Array[], maxLen: number): Float32Array {
@@ -33,6 +34,7 @@ export class AudioEngine implements AudioEnginePort {
   private onRecordChunk: ((left: Float32Array, right: Float32Array) => void) | null = null;
   private onRecordDropped: ((droppedSamples: number) => void) | null = null;
   private onGrainPositions: ((positions: readonly number[], count: number) => void) | null = null;
+  private onSeqTick: ((stepIndex: number) => void) | null = null;
   private loadedGrainSample: Float32Array | null = null;
   private status: AudioEngineState['status'] = 'idle';
   private errorMessage: string | undefined;
@@ -73,6 +75,7 @@ export class AudioEngine implements AudioEnginePort {
             droppedSamples?: number;
             count?: number;
             positions?: number[];
+            stepIndex?: number;
           } | null;
           if (data?.type === 'record-chunk' && data.left && data.right) {
             const count = data.length ?? data.left.length;
@@ -90,6 +93,8 @@ export class AudioEngine implements AudioEnginePort {
             this.onRecordDropped?.(data.droppedSamples);
           } else if (data?.type === 'grain-pos' && Array.isArray(data.positions) && typeof data.count === 'number') {
             this.onGrainPositions?.(data.positions, data.count);
+          } else if (data?.type === 'seq-tick' && typeof data.stepIndex === 'number') {
+            this.onSeqTick?.(data.stepIndex);
           }
         };
       }
@@ -166,6 +171,19 @@ export class AudioEngine implements AudioEnginePort {
     this.onGrainPositions = cb;
   }
 
+  setSeqTickListener(cb: ((stepIndex: number) => void) | null): void {
+    this.onSeqTick = cb;
+  }
+
+  setSequencerConfig(config: {
+    running: boolean;
+    bpm: number;
+    division: SeqDivision;
+    states?: number[];
+  }): void {
+    this.workletNode?.port.postMessage({ type: 'seq-config', ...config });
+  }
+
   loadGrainSample(samples: Float32Array): void {
     this.loadedGrainSample = samples;
     if (this.workletNode) {
@@ -227,6 +245,7 @@ export class AudioEngine implements AudioEnginePort {
     this.onRecordChunk = null;
     this.onRecordDropped = null;
     this.onGrainPositions = null;
+    this.onSeqTick = null;
     this.ctx = null;
     this.status = 'idle';
   }

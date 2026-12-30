@@ -71,6 +71,7 @@ export class RotaryKnob {
 
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 52 52');
+    svg.setAttribute('aria-hidden', 'true');
     svg.classList.add('knob-svg');
 
     const track = document.createElementNS(SVG_NS, 'path');

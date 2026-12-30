@@ -1,16 +1,23 @@
 import {
   StepSequencer,
-  stepIntervalMs,
   type SeqAutoTarget,
   type SeqDivision,
   type SeqStep,
 } from '../procedural/step-sequencer.ts';
+
+export interface SequencerConfigPayload {
+  running: boolean;
+  bpm: number;
+  division: SeqDivision;
+  states: number[];
+}
 
 export interface SequencerDrawerDeps {
   ensureAudioRunning: () => Promise<boolean>;
   onStart: () => void;
   onStop: () => void;
   onStep: (stepIndex: number, step: SeqStep, autoTarget: SeqAutoTarget) => void;
+  onConfigChange: (config: SequencerConfigPayload) => void;
 }
 
 type LaneEditMode = 'auto' | 'pitch';
@@ -19,9 +26,6 @@ export class SequencerDrawer {
   private readonly seq = new StepSequencer();
   private editMode: LaneEditMode = 'auto';
   private running = false;
-  private timerId: number | null = null;
-  private lastTickMs = 0;
-  private accumulatorMs = 0;
   private randCounter = 0;
 
   private readonly drawer = document.getElementById('seq-drawer') as HTMLDivElement;
@@ -120,6 +124,7 @@ export class SequencerDrawer {
       pad.addEventListener('click', () => {
         this.seq.cycleStepState(i);
         this.renderSteps();
+        if (this.running) this.pushConfig();
       });
 
       const slider = document.createElement('input');
@@ -168,10 +173,12 @@ export class SequencerDrawer {
     this.bpmInput.addEventListener('input', () => {
       this.seq.bpm = Number(this.bpmInput.value);
       this.bpmVal.textContent = String(this.seq.bpm);
+      if (this.running) this.pushConfig();
     });
 
     this.divSelect.addEventListener('change', () => {
       this.seq.division = Number(this.divSelect.value) as SeqDivision;
+      if (this.running) this.pushConfig();
     });
 
     this.btnEuclid.addEventListener('click', () => {
@@ -179,6 +186,7 @@ export class SequencerDrawer {
       const rot = Number(this.rotInput.value);
       this.seq.applyEuclidean(pulses, rot);
       this.renderSteps();
+      if (this.running) this.pushConfig();
     });
 
     this.autoTargetSelect.addEventListener('change', () => {
@@ -226,6 +234,15 @@ export class SequencerDrawer {
     }
   }
 
+  private pushConfig(): void {
+    this.deps.onConfigChange({
+      running: this.running,
+      bpm: this.seq.bpm,
+      division: this.seq.division,
+      states: this.seq.steps.map((s) => (s.accent ? 2 : s.active ? 1 : 0)),
+    });
+  }
+
   async start(): Promise<void> {
     if (this.running) return;
     const ok = await this.deps.ensureAudioRunning();
@@ -233,43 +250,29 @@ export class SequencerDrawer {
     this.deps.onStart();
     this.running = true;
     this.seq.resetPlayhead();
-    this.accumulatorMs = 0;
-    this.lastTickMs = performance.now();
 
     this.btnRun.classList.add('accent');
     this.btnRun.setAttribute('aria-pressed', 'true');
     this.btnRun.textContent = 'STOP SEQ';
 
-    // Fire step 0 immediately
-    this.fireNextStep();
-
-    this.timerId = window.setInterval(() => {
-      if (!this.running) return;
-      const now = performance.now();
-      const dt = Math.min(200, Math.max(0, now - this.lastTickMs));
-      this.lastTickMs = now;
-      this.accumulatorMs += dt;
-      const interval = stepIntervalMs(this.seq.bpm, this.seq.division);
-      if (this.accumulatorMs >= interval) {
-        this.accumulatorMs -= interval;
-        this.fireNextStep();
-      }
-    }, 15);
+    this.pushConfig();
   }
 
-  private fireNextStep(): void {
-    const { stepIndex, step } = this.seq.advanceStep();
+  handleWorkletTick(stepIndex: number): void {
+    if (!this.running) return;
+    const idx = ((stepIndex % 16) + 16) % 16;
+    this.seq.currentStep = idx;
     this.renderSteps();
-    this.deps.onStep(stepIndex, step, this.seq.autoTarget);
+    const step = this.seq.steps[idx];
+    if (step) {
+      this.deps.onStep(idx, step, this.seq.autoTarget);
+    }
   }
 
   stop(): void {
     if (!this.running) return;
     this.running = false;
-    if (this.timerId !== null) {
-      window.clearInterval(this.timerId);
-      this.timerId = null;
-    }
+    this.pushConfig();
     this.seq.resetPlayhead();
     this.renderSteps();
     this.btnRun.classList.remove('accent');
